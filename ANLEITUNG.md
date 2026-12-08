@@ -48,12 +48,30 @@ dann sieht die Seite aus wie eine App.
 | Turnier starten, Ergebnisse/Termine/Notizen eintragen | ❌ | ✅ |
 | Turniere umbenennen/löschen, Ergebnisse korrigieren | ❌ | ✅ |
 | Profile anderer Spieler bearbeiten/löschen, Gastspieler anlegen | ❌ | ✅ |
+| Vergangene Turniere nachtragen, Admin-Rechte vergeben | ❌ | ✅ |
 
-## Ungerade Spielerzahlen
-Der Baum wird auf die nächste Zweierpotenz (4, 8, 16, 32) aufgefüllt. Die fehlenden Plätze sind **Freilose**:
-Diese Spieler ziehen direkt in Runde 2 ein. Bei "Setzliste" bekommen die ersten Spieler der Auswahl die Freilose
-(z. B. Titelverteidiger), bei "Zufällig" entscheidet das Los. Zwei Freilose treffen nie aufeinander.
-Unter **Turniere → Turnierbaum-Rechner** kann man für jede Anzahl den Baum vorab ansehen.
+## Turnierformen (auch für ungerade Spielerzahlen)
+Beim Starten wählt der Admin eine von drei Formen (unter **Turniere → Turnier-Rechner** kann man sie vorher für jede Spielerzahl durchspielen):
+
+| Form | Ablauf | Freilos? |
+|---|---|---|
+| 🏟️ **Gruppen + K.-o.** | Gruppen (oder eine Liga), jeder gegen jeden, Sieg 3 / Remis 1 Punkt. Die Besten jeder Gruppe kommen in den K.-o.-Baum, Gruppensieger spielen gegen Zweite einer anderen Gruppe. | **Nie** |
+| 🍀 **Lucky Loser** | Runde 1 spielen alle. Sieger + knappste Verlierer (geringste Tordifferenz) füllen den Baum auf. Nur bei gerader Spielerzahl. | **Nie** |
+| ⚔️ **K.-o. mit Quali** | Klassischer Baum. Geht die Zahl nicht auf (2, 4, 8, 16 …), spielen einige zuerst eine Quali-Runde, die anderen sind direkt eine Runde weiter. | ja |
+
+Der K.-o.-Baum füllt sich bei Gruppen/Lucky Loser automatisch, sobald die Vorrunde komplett gespielt ist.
+
+## Vergangene Turniere nachtragen
+**Turniere → + Neu → „Vergangenes nachtragen“**: Name, Datum, Teilnehmer und Platzierungen (mindestens den Sieger) eintragen.
+Zählt sofort für Titel, Statistiken und die Krone. Später über „Bearbeiten“ auf der Turnierseite änderbar.
+
+## Weitere Admins
+Auf dem Profil eines Spielers (mit eigenem Konto) gibt es für Admins den Knopf **„Zum Admin machen“** bzw. **„Admin-Rechte entziehen“**.
+Ean ist Haupt-Admin und kann weder gelöscht noch herabgestuft werden.
+
+## Testen ohne echte Daten
+Hängt man `?demo` an die Adresse (z. B. `https://eanaq-cy.github.io/goatcup/?demo`), läuft die Seite im Demo-Modus nur im eigenen Browser –
+dort kann man unter Profil Beispieldaten laden und alles gefahrlos ausprobieren.
 
 ## Sonstiges
 - **Krone 👑**: Der Sieger des zuletzt beendeten Turniers bekommt automatisch die Krone am Profilbild.

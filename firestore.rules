@@ -4,9 +4,15 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Admin = Konto mit Benutzername "ean" (muss zu ADMIN_USERNAME in js/config.js passen)
-    function isAdmin() {
+    // Haupt-Admin = Konto mit Benutzername "ean" (muss zu ADMIN_USERNAME in js/config.js passen)
+    function isSuperAdmin() {
       return request.auth != null && request.auth.token.email == 'ean@goatcup.example.com';
+    }
+    // Weitere Admins: Feld admin == true im eigenen Spielerprofil (kann nur ein Admin setzen)
+    function isAdmin() {
+      return isSuperAdmin() || (request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('admin', false) == true);
     }
     function myName() {
       return request.auth.token.email.split('@')[0];
@@ -28,7 +34,8 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 30
         && request.resource.data.photo.size() < 400000
       );
-      allow delete: if isAdmin();
+      // Der Haupt-Admin kann nicht gelöscht werden
+      allow delete: if isAdmin() && resource.data.get('username', '') != 'ean';
     }
 
     // Turniere: jeder darf lesen, nur der Admin schreiben

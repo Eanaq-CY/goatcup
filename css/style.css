@@ -294,3 +294,60 @@ button.match:active { transform: scale(.98); }
   :root { --round-w: 168px; --gap: 12px; }
   .tiles { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ---------- Turnierformate ---------- */
+.fmts { display: grid; gap: 8px; }
+.fmt { text-align: left; background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; transition: border-color .2s, background .2s; }
+.fmt b { font: 700 15px Outfit, sans-serif; }
+.fmt small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.fmt.on { border-color: var(--gold); background: rgba(245,184,46,.09); }
+.fmt.on b { color: var(--gold2); }
+.fmt:disabled { opacity: .4; }
+.fmt-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.fmt-opts .field { margin-bottom: 0; }
+.fmt-opts select { font-size: 14px; padding: 10px; }
+.section-gap { height: 8px; }
+.seg.kind { margin-bottom: 14px; }
+.sec .fmts { margin-bottom: 12px; }
+
+/* ---------- Gruppen ---------- */
+.ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.gtable { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.gt-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.gt-head b { font: 700 15px Outfit, sans-serif; color: var(--gold2); }
+.gt-head small { color: var(--muted); font-size: 12px; }
+.gtable table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gtable th { color: var(--muted); font-weight: 600; font-size: 11px; padding: 6px 4px; text-align: center; }
+.gtable td { padding: 7px 4px; text-align: center; border-top: 1px solid rgba(255,255,255,.04); white-space: nowrap; }
+.gtable .l { text-align: left; }
+.gtable td.pos { width: 24px; color: var(--muted); font-weight: 700; }
+.gtable tr.q td.pos { color: var(--green); box-shadow: inset 3px 0 0 var(--green); }
+.gt-p { display: inline-flex; align-items: center; gap: 6px; max-width: 120px; }
+.gt-p span { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.qdot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--green); vertical-align: -1px; }
+details.gm { background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-top: 8px; }
+details.gm summary { padding: 12px 14px; font-weight: 700; cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
+details.gm summary::after { content: '▾'; color: var(--muted); }
+details.gm[open] summary::after { content: '▴'; }
+details.gm summary small { color: var(--muted); font-weight: 500; margin-left: auto; margin-right: 10px; }
+details.gm .list { padding: 0 8px 8px; }
+.sub-h { margin: 18px 0 10px; font-size: 16px; }
+.sub-h small { color: var(--muted); font-weight: 500; font-size: 13px; }
+.ok { color: var(--green); }
+.r1-prev { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; margin-bottom: 14px; }
+.r1p { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 13.5px; display: flex; gap: 8px; align-items: center; }
+.r1p span { color: var(--muted); font-weight: 700; width: 18px; }
+.r1p i { color: var(--muted); font-size: 12px; }
+
+/* ---------- Podium & Platzierungen ---------- */
+.podium { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; gap: 8px; margin: 10px 0 6px; }
+.pod { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }
+.pod a { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+.pod b { font: 700 14px Outfit, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.pod-bar { width: 100%; border-radius: 12px 12px 4px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; font: 800 18px Outfit, sans-serif; background: var(--card2); border: 1px solid var(--line); }
+.pod-bar span { font-size: 13px; color: var(--muted); }
+.p1 .pod-bar { height: 96px; background: linear-gradient(180deg, rgba(245,184,46,.35), rgba(245,184,46,.08)); border-color: rgba(245,184,46,.5); }
+.p2 .pod-bar { height: 70px; }
+.p3 .pod-bar { height: 52px; }
+.places select { width: auto; padding: 8px 10px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; color: var(--text); font-size: 14px; }
+.profile-head .pill.admin { margin-top: 2px; }

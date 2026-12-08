@@ -2,7 +2,8 @@
 import { firebaseConfig, ADMIN_USERNAME, EMAIL_DOMAIN, PW_SUFFIX } from './config.js';
 import { newId } from './bracket.js';
 
-export const DEMO = !firebaseConfig;
+// ?demo in der Adresse erzwingt den Demo-Modus (zum Testen, ohne echte Daten anzufassen)
+export const DEMO = !firebaseConfig || new URLSearchParams(location.search).has('demo');
 export let db = null;
 
 const toEmail = u => `${u.trim().toLowerCase()}@${EMAIL_DOMAIN}`;
