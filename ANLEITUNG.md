@@ -1,0 +1,71 @@
+# GOATCUP – Einrichtung (ca. 15 Minuten, kostenlos)
+
+GitHub Pages kann nur "statische" Seiten ausliefern – Konten und eine gemeinsame Datenbank
+gehen dort nicht von allein. Deshalb nutzt die Seite **Firebase** (Google, kostenloser Spark-Tarif)
+für Login + Datenbank. Die Seite selbst liegt auf GitHub Pages.
+
+Ohne Firebase läuft die Seite im **Demo-Modus** (Daten nur im eigenen Browser) – gut zum Ausprobieren.
+
+---
+
+## 1. Firebase-Projekt anlegen
+1. https://console.firebase.google.com öffnen → **Projekt hinzufügen** → Name `goatcup` → Google Analytics kannst du ausschalten.
+2. Links **Build → Authentication → Jetzt starten** → Anbieter **E-Mail/Passwort** aktivieren → Speichern.
+3. Links **Build → Firestore Database → Datenbank erstellen** → Standort `europe-west3 (Frankfurt)` → **Produktionsmodus**.
+4. In Firestore auf den Tab **Regeln**, den kompletten Inhalt von `firestore.rules` einfügen → **Veröffentlichen**.
+
+## 2. Konfiguration eintragen
+1. In Firebase: Zahnrad ⚙️ → **Projekteinstellungen** → unten **Meine Apps** → Web-Symbol `</>` → Name `goatcup` → **App registrieren** (Hosting NICHT anhaken).
+2. Es erscheint ein Block `const firebaseConfig = { apiKey: ..., ... }`.
+3. Diese Werte in `js/config.js` bei `export const firebaseConfig = { ... };` einfügen (statt `null`).
+   (Der apiKey ist nicht geheim – die Sicherheit kommt aus den Firestore-Regeln.)
+
+## 3. Auf GitHub Pages veröffentlichen
+1. Neues Repository auf GitHub, z. B. `goatcup` (öffentlich).
+2. Alle Dateien aus diesem Ordner hochladen (index.html, css/, js/, img/, .nojekyll …).
+3. Repository → **Settings → Pages** → Source: `Deploy from a branch`, Branch `main`, Ordner `/ (root)` → Save.
+4. Nach 1–2 Minuten ist die Seite unter `https://<dein-github-name>.github.io/goatcup/` erreichbar.
+5. In Firebase: **Authentication → Einstellungen → Autorisierte Domains** → `<dein-github-name>.github.io` hinzufügen.
+
+## 4. Admin-Konto anlegen – SOFORT nach dem Veröffentlichen!
+1. Seite öffnen → **Profil** → **Registrieren**
+2. Benutzername `Ean` und dein geheimes Passwort → Konto erstellen.
+3. Fertig – dieses Konto ist automatisch Administrator (👑 Admin im Profil).
+
+> ⚠️ Wer sich zuerst als "Ean" registriert, ist Admin. Also direkt als Erstes machen.
+
+## 5. Link an die Spieler schicken
+Jeder registriert sich selbst unter **Profil**. Tipp für's Handy: Im Browser "Zum Home-Bildschirm hinzufügen" –
+dann sieht die Seite aus wie eine App.
+
+---
+
+## Was kann wer?
+| | Spieler | Admin (Ean) |
+|---|---|---|
+| Turnierbaum, Spiele, Statistiken ansehen | ✅ | ✅ |
+| Eigenen Namen, Geburtsdatum, Profilbild ändern | ✅ | ✅ |
+| Turnier starten, Ergebnisse/Termine/Notizen eintragen | ❌ | ✅ |
+| Turniere umbenennen/löschen, Ergebnisse korrigieren | ❌ | ✅ |
+| Profile anderer Spieler bearbeiten/löschen, Gastspieler anlegen | ❌ | ✅ |
+
+## Ungerade Spielerzahlen
+Der Baum wird auf die nächste Zweierpotenz (4, 8, 16, 32) aufgefüllt. Die fehlenden Plätze sind **Freilose**:
+Diese Spieler ziehen direkt in Runde 2 ein. Bei "Setzliste" bekommen die ersten Spieler der Auswahl die Freilose
+(z. B. Titelverteidiger), bei "Zufällig" entscheidet das Los. Zwei Freilose treffen nie aufeinander.
+Unter **Turniere → Turnierbaum-Rechner** kann man für jede Anzahl den Baum vorab ansehen.
+
+## Sonstiges
+- **Krone 👑**: Der Sieger des zuletzt beendeten Turniers bekommt automatisch die Krone am Profilbild.
+- **Unentschieden** in K.-o.-Spielen: Admin trägt dann zusätzlich das Elfmeterschießen ein.
+- **Ergebnis korrigiert**: Folgespiele, deren Paarung sich dadurch ändert, werden automatisch zurückgesetzt.
+- **Gastspieler**: Spieler ohne eigenes Konto (legt der Admin unter Spieler → "+ Spieler" an).
+- Profilbilder werden auf 320×320 verkleinert und direkt in der Datenbank gespeichert (kein kostenpflichtiger Speicher nötig).
+- Passwort vergessen? Gibt es (ohne echte E-Mail) nicht automatisch – in Firebase unter Authentication kann das Konto gelöscht
+  und neu registriert werden.
+
+## Lokal testen
+```
+python -m http.server 8770
+```
+dann http://localhost:8770 öffnen (direktes Öffnen der index.html per Doppelklick geht wegen der JS-Module nicht).

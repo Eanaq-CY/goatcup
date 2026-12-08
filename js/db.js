@@ -1,0 +1,120 @@
+// Datenschicht: Firebase (echter Betrieb) oder localStorage (Demo-Modus).
+import { firebaseConfig, ADMIN_USERNAME, EMAIL_DOMAIN, PW_SUFFIX } from './config.js';
+import { newId } from './bracket.js';
+
+export const DEMO = !firebaseConfig;
+export let db = null;
+
+const toEmail = u => `${u.trim().toLowerCase()}@${EMAIL_DOMAIN}`;
+const isAdminName = u => (u || '').toLowerCase() === ADMIN_USERNAME.toLowerCase();
+
+function validateReg({ username, password }) {
+  if (!/^[a-zA-Z0-9_.-]{2,20}$/.test(username || '')) throw new Error('Benutzername: 2–20 Zeichen, nur Buchstaben, Zahlen, . _ -');
+  if (!password || password.length < 4) throw new Error('Passwort: mindestens 4 Zeichen.');
+}
+
+export function errMsg(e) {
+  const c = e?.code || '';
+  if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found') || c.includes('invalid-login'))
+    return 'Benutzername oder Passwort falsch.';
+  if (c.includes('email-already-in-use')) return 'Dieser Benutzername ist schon vergeben.';
+  if (c.includes('permission-denied')) return 'Keine Berechtigung für diese Aktion.';
+  if (c.includes('too-many-requests')) return 'Zu viele Versuche – kurz warten.';
+  if (c.includes('network')) return 'Keine Internetverbindung.';
+  return e?.message || 'Unbekannter Fehler.';
+}
+
+export async function initDB(onData, onAuth) {
+  db = DEMO ? localBackend() : await firebaseBackend();
+  db.start(onData, onAuth);
+  return db;
+}
+
+// ---------------------------------------------------------------- Firebase
+async function firebaseBackend() {
+  const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const [{ initializeApp }, A, F] = await Promise.all([
+    import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
+  const app = initializeApp(firebaseConfig);
+  const auth = A.getAuth(app);
+  const fs = F.getFirestore(app);
+  let users = {}, tours = [], gotU = false, gotT = false;
+
+  return {
+    start(onData, onAuth) {
+      const emit = () => { if (gotU && gotT) onData({ users, tournaments: tours }); };
+      const fail = e => { console.error(e); onData({ users, tournaments: tours, error: errMsg(e) }); };
+      F.onSnapshot(F.collection(fs, 'users'), s => { users = {}; s.forEach(d => users[d.id] = { ...d.data(), id: d.id }); gotU = true; emit(); }, fail);
+      F.onSnapshot(F.collection(fs, 'tournaments'), s => { tours = []; s.forEach(d => tours.push({ ...d.data(), id: d.id })); gotT = true; emit(); }, fail);
+      A.onAuthStateChanged(auth, u => {
+        const name = u?.email?.split('@')[0];
+        onAuth(u ? { uid: u.uid, username: name, isAdmin: isAdminName(name) } : null);
+      });
+    },
+    async register({ username, password, name, birthdate }) {
+      validateReg({ username, password });
+      const cred = await A.createUserWithEmailAndPassword(auth, toEmail(username), password + PW_SUFFIX);
+      await F.setDoc(F.doc(fs, 'users', cred.user.uid), {
+        username: username.trim().toLowerCase(), name: (name || username).trim(), birthdate: birthdate || '', photo: '', createdAt: Date.now() });
+    },
+    async login(username, password) { await A.signInWithEmailAndPassword(auth, toEmail(username), password + PW_SUFFIX); },
+    logout: () => A.signOut(auth),
+    updateUser: (id, data) => F.updateDoc(F.doc(fs, 'users', id), data),
+    async createGuest({ name }) {
+      const ref = F.doc(F.collection(fs, 'users'));
+      await F.setDoc(ref, { username: '', name, birthdate: '', photo: '', guest: true, createdAt: Date.now() });
+      return ref.id;
+    },
+    deleteUser: id => F.deleteDoc(F.doc(fs, 'users', id)),
+    saveTournament: t => F.setDoc(F.doc(fs, 'tournaments', t.id), JSON.parse(JSON.stringify(t))),
+    deleteTournament: id => F.deleteDoc(F.doc(fs, 'tournaments', id)),
+  };
+}
+
+// ---------------------------------------------------------------- Demo (localStorage)
+function localBackend() {
+  const KEY = 'goatcup-demo-v1', SK = 'goatcup-demo-session';
+  const empty = () => ({ users: {}, tournaments: {}, accounts: {} });
+  let d;
+  try { d = JSON.parse(localStorage.getItem(KEY)) || empty(); } catch { d = empty(); }
+  let onD = () => {}, onA = () => {};
+  const getSession = () => { try { return localStorage.getItem(SK); } catch { return null; } };
+  const setSession = v => { try { v ? localStorage.setItem(SK, v) : localStorage.removeItem(SK); } catch {} };
+  const emit = () => onD({ users: structuredClone(d.users), tournaments: Object.values(structuredClone(d.tournaments)) });
+  const save = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { throw new Error('Gerätespeicher voll (Demo-Modus).'); }
+    emit();
+  };
+  const meOf = uid => {
+    const u = uid && d.users[uid];
+    return u ? { uid, username: u.username, isAdmin: isAdminName(u.username) } : null;
+  };
+  return {
+    start(a, b) { onD = a; onA = b; emit(); onA(meOf(getSession())); },
+    async register({ username, password, name, birthdate }) {
+      validateReg({ username, password });
+      const k = username.trim().toLowerCase();
+      if (d.accounts[k]) throw new Error('Dieser Benutzername ist schon vergeben.');
+      const uid = newId();
+      d.accounts[k] = { uid, pw: password };
+      d.users[uid] = { id: uid, username: k, name: (name || username).trim(), birthdate: birthdate || '', photo: '', createdAt: Date.now() };
+      save(); setSession(uid); onA(meOf(uid));
+    },
+    async login(username, password) {
+      const a = d.accounts[(username || '').trim().toLowerCase()];
+      if (!a || a.pw !== password) throw new Error('Benutzername oder Passwort falsch.');
+      setSession(a.uid); onA(meOf(a.uid));
+    },
+    async logout() { setSession(null); onA(null); },
+    async updateUser(id, data) { Object.assign(d.users[id], data); save(); },
+    async createGuest({ name }) {
+      const id = newId();
+      d.users[id] = { id, username: '', name, birthdate: '', photo: '', guest: true, createdAt: Date.now() };
+      save(); return id;
+    },
+    async deleteUser(id) { delete d.users[id]; save(); },
+    async saveTournament(t) { d.tournaments[t.id] = structuredClone(t); save(); },
+    async deleteTournament(id) { delete d.tournaments[id]; save(); },
+    async resetAll() { d = empty(); setSession(null); save(); onA(null); },
+  };
+}
