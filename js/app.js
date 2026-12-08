@@ -33,9 +33,15 @@ const sortedT = () => S.tournaments.filter(isCup).sort((a, b) => b.createdAt - a
 // Sieger in Reihenfolge: neuester zuerst
 const winnersNewest = () => S.tournaments.filter(t => isCup(t) && t.status === 'finished' && t.winner)
   .sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0)).map(t => t.winner);
-function championId() { return winnersNewest()[0] || null; }
+// Manuell vom Admin gesetzte Karte (users/{id}.card) hat Vorrang vor der Automatik
+const cardOverride = type => Object.values(S.users).find(u => !u.deleted && u.card === type)?.id || null;
+function championId() { return cardOverride('icon') || winnersNewest()[0] || null; }
 // Hero = Vorgänger-GOAT: der letzte Turniersieger vor dem amtierenden GOAT (immer nur einer)
-function heroId() { const w = winnersNewest(); return w.find(id => id !== w[0]) || null; }
+function heroId() {
+  const c = championId(), o = cardOverride('hero');
+  if (o && o !== c) return o;
+  return winnersNewest().find(id => id !== c) || null;
+}
 
 const CROWN = `<svg class="crown" viewBox="0 0 24 24" aria-label="Champion"><path d="M2 8.5l5 4 5-8 5 8 5-4-2.2 11H4.2z" fill="url(#gold)" stroke="#7a5200" stroke-width="1" stroke-linejoin="round"/><circle cx="12" cy="4" r="1.6" fill="#ffe27a"/><circle cx="2.2" cy="8.3" r="1.3" fill="#ffe27a"/><circle cx="21.8" cy="8.3" r="1.3" fill="#ffe27a"/></svg>`;
 const TROPHY = `<svg viewBox="0 0 24 24" class="trophy"><path d="M7 3h10v3h3v2a4 4 0 0 1-4 4h-.4A5 5 0 0 1 13 14.9V17h3v3H8v-3h3v-2.1A5 5 0 0 1 8.4 12H8a4 4 0 0 1-4-4V6h3zm0 5V8H6a2 2 0 0 0 1 1.7zm10 0v1.7A2 2 0 0 0 18 8z" fill="url(#gold)"/></svg>`;
@@ -154,17 +160,18 @@ function computeCards() {
     const max = Math.max(0, ...ids.map(id => st[id][key]));
     return max ? ids.filter(id => st[id][key] === max).sort(tie)[0] : null;
   };
-  const scorer = leader('gf', (a, b) => st[a].played - st[b].played);          // gleich viele Tore → weniger Spiele gewinnt
-  const shame = leader('lost', (a, b) => st[a].won - st[b].won);               // gleich viele Niederlagen → weniger Siege
+  const scorer = cardOverride('boot') || leader('gf', (a, b) => st[a].played - st[b].played);   // gleich viele Tore → weniger Spiele gewinnt
+  const shame = cardOverride('shame') || leader('lost', (a, b) => st[a].won - st[b].won);       // gleich viele Niederlagen → weniger Siege
   const last = S.tournaments.filter(t => isCup(t) && t.status === 'finished').sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0))[0];
-  const finalist = last ? Object.keys(last.placements || {}).find(id => last.placements[id] === 2) : null;
+  const finalist = cardOverride('finalist') || (last ? Object.keys(last.placements || {}).find(id => last.placements[id] === 2) : null);
   const icon = championId(), hero = heroId(), out = {};
   for (const id of ids) {
     const streak = winStreak(id), u = S.users[id];
     const has = { icon: id === icon, hero: id === hero, boot: id === scorer, shame: id === shame,
-      bday: isBirthday(u.birthdate), fire: streak >= 3, finalist: id === finalist };
+      bday: isBirthday(u.birthdate) || u.card === 'bday', fire: streak >= 3 || u.card === 'fire', finalist: id === finalist };
     const all = CARD_ORDER.filter(k => has[k]);
-    out[id] = { type: all[0] || 'gold', badges: all.slice(1), streak };
+    const type = u.card && CARD_TYPES[u.card] ? u.card : (all[0] || 'gold');
+    out[id] = { type, badges: all.filter(k => k !== type), streak, manual: !!u.card };
   }
   return out;
 }
@@ -604,9 +611,10 @@ function pageSpielerDetail(id) {
     <a class="rank-row" href="#/turnier/${x.t.id}"><span class="pos">${medal(x.place) || (x.place ? x.place + '.' : '⏳')}</span><span class="nm">${esc(x.t.name)}<small>${fmtDate(x.t.createdAt)}</small></span><span class="r-stats">${x.place ? placeLabel(x.place) : 'läuft'}</span></a>`).join('')}</div>`);
   const ms = [...s.matches].sort((a, b) => (b.m.playedAt || 0) - (a.m.playedAt || 0));
   h += section('Vergangene Spiele', ms.length ? `<div class="list">${ms.map(x => matchRow(x)).join('')}</div>` : empty('Noch keine Spiele.'));
-  if (isAdmin()) h += section('Admin', `<div class="btn-row"><button class="btn ghost" id="stat-p">📊 Statistik bearbeiten</button>${u.username && !isSuper(id) ? `<button class="btn ghost" id="adm-p">${u.admin ? '⬇️ Admin-Rechte entziehen' : '👑 Zum Admin machen'}</button>` : ''}
+  if (isAdmin()) h += section('Admin', `<div class="btn-row"><button class="btn ghost" id="stat-p">📊 Statistik &amp; Karte</button>${u.username && !isSuper(id) ? `<button class="btn ghost" id="adm-p">${u.admin ? '⬇️ Admin-Rechte entziehen' : '👑 Zum Admin machen'}</button>` : ''}
     ${isSuper(id) ? '' : '<button class="btn danger" id="del-p">🗑️ Spieler löschen</button>'}</div>
     ${s.adjusted ? '<p class="hint">✏️ Die Statistik dieses Spielers wurde von einem Admin angepasst.</p>' : ''}
+    ${u.card ? `<p class="hint">🃏 Karte manuell gesetzt: ${CARD_TYPES[u.card]?.emoji || ''} ${CARD_TYPES[u.card]?.name || u.card}</p>` : ''}
     ${u.username ? '' : '<p class="hint">Gastspieler haben kein Konto und können daher kein Admin werden.</p>'}`);
   return { html: h, mount() {
     const e = document.getElementById('edit-p'); if (e) e.onclick = () => openProfileEditor(u);
@@ -990,22 +998,38 @@ function openSingleEditor() {
 
 function openStatsEditor(u) {
   const base = rawStat(u.id), cur = statOf(u.id);
-  showModal(`<h2>📊 Statistik bearbeiten</h2>
+  const UNIQUE = ['icon', 'hero', 'boot', 'shame', 'finalist'];
+  const autoNow = CARDS[u.id]?.manual ? null : CARDS[u.id]?.type;
+  const cardOpts = ['icon', 'hero', 'boot', 'shame', 'fire', 'finalist', 'bday', 'gold'].map(k => {
+    const T = CARD_TYPES[k], holder = UNIQUE.includes(k) ? Object.values(S.users).find(x => x.card === k && x.id !== u.id) : null;
+    return `<option value="${k}"${u.card === k ? ' selected' : ''}>${T.emoji} ${T.name}${k === 'icon' ? ' – amtierender GOAT' : k === 'hero' ? ' – Vorgänger-GOAT' : ''}${holder ? ` (aktuell: ${esc(dname(holder))})` : ''}</option>`;
+  }).join('');
+  showModal(`<h2>📊 Statistik &amp; Karte</h2>
+    <div class="se-card">
+      <label class="field"><span>Karte & Status</span><select id="se-card">
+        <option value="">⚙️ Automatisch${autoNow ? ` (gerade: ${CARD_TYPES[autoNow].name})` : ''}</option>${cardOpts}</select></label>
+      <p class="hint">👑 <b>Icon</b> macht den Spieler zum <b>amtierenden GOAT</b> (Krone, Startseite). Icon, Hero, Goldener Schuh, Pechvogel und Finalist gibt es nur einmal – hatte sie vorher jemand anderes manuell, wird er auf Automatisch gesetzt.</p>
+    </div>
     <p class="hint">${esc(dname(u))}: Trage die <b>Gesamtwerte</b> ein, z. B. auch Titel und Spiele aus der Zeit vor der Webseite. Die Werte aus den Turnieren hier zählen weiter automatisch mit – gespeichert wird nur die Korrektur.</p>
     <div class="stat-edit">${ADJ.map(([k, l]) => `<label class="field"><span>${l}<small>auto: ${base[k]}</small></span><input type="number" inputmode="numeric" min="0" data-adj="${k}" value="${cur[k]}"></label>`).join('')}</div>
-    <div class="btn-row"><button class="btn" id="se-save">Speichern</button>${u.adj ? '<button class="btn ghost danger" id="se-reset">↺ Auf automatisch zurücksetzen</button>' : ''}</div>`, root => {
+    <div class="btn-row"><button class="btn" id="se-save">Speichern</button>${u.adj || u.card ? '<button class="btn ghost danger" id="se-reset">↺ Alles auf automatisch</button>' : ''}</div>`, root => {
     root.querySelector('#se-save').onclick = async () => {
       const adj = {};
       root.querySelectorAll('[data-adj]').forEach(i => {
         const k = i.dataset.adj, v = i.value === '' ? base[k] : Math.max(0, parseInt(i.value, 10) || 0);
         if (v !== base[k]) adj[k] = v - base[k];
       });
-      if (await run(() => db.updateUser(u.id, { adj: Object.keys(adj).length ? adj : null }), 'Statistik gespeichert')) closeModal();
+      const card = root.querySelector('#se-card').value || null;
+      const ok = await run(async () => {
+        if (card && UNIQUE.includes(card)) for (const x of Object.values(S.users)) if (x.id !== u.id && x.card === card) await db.updateUser(x.id, { card: null });
+        await db.updateUser(u.id, { adj: Object.keys(adj).length ? adj : null, card });
+      }, 'Gespeichert');
+      if (ok) closeModal();
     };
     const r = root.querySelector('#se-reset');
     if (r) r.onclick = async () => {
-      if (!confirm('Alle manuellen Korrekturen entfernen? Danach zählen nur noch die echten Turnier-Ergebnisse.')) return;
-      if (await run(() => db.updateUser(u.id, { adj: null }), 'Zurückgesetzt')) closeModal();
+      if (!confirm('Alle manuellen Korrekturen und die manuelle Karte entfernen? Danach zählen nur noch die echten Turnier-Ergebnisse.')) return;
+      if (await run(() => db.updateUser(u.id, { adj: null, card: null }), 'Zurückgesetzt')) closeModal();
     };
   });
 }

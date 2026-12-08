@@ -728,3 +728,5 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .dg.match { animation: matchboom .9s ease; }
 @keyframes matchboom { 0% { box-shadow: 0 0 0 0 rgba(7, 244, 104, .8); } 40% { transform: scale(1.04); box-shadow: 0 0 0 10px rgba(7, 244, 104, 0), 0 0 30px rgba(7, 244, 104, .5); } 100% { transform: none; } }
 .draw-groups.pairs .dg.match .dvs { color: var(--gold); }
+.se-card { background: rgba(7, 244, 104, .06); border: 1px solid rgba(7, 244, 104, .25); border-radius: 12px; padding: 10px 12px 2px; margin-bottom: 12px; }
+.se-card select { font-weight: 700; }
