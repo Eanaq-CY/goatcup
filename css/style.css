@@ -26,7 +26,7 @@ i { font-style: normal; }
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between;
   padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px; background: rgba(10,13,20,.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid rgba(255,255,255,.05); }
 .logo { display: flex; align-items: center; gap: 9px; font: 800 20px 'Saira Condensed', sans-serif; letter-spacing: .04em; }
-.logo img { width: 32px; height: 32px; }
+.logo img { height: 36px; width: auto; filter: drop-shadow(0 0 6px rgba(7, 244, 104, .35)); }
 .logo b { color: var(--gold); }
 #me-btn { display: flex; }
 .tabbar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; display: flex; height: calc(var(--tab) + var(--safe-b)); padding-bottom: var(--safe-b);
@@ -429,7 +429,8 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .fut-sep { width: 70%; height: 1px; background: var(--ln); opacity: .6; margin: .8cqw 0; }
 .fut-tr { font-size: 7.6cqw; line-height: 1; display: flex; align-items: center; gap: .6cqw; }
 .fut-tr small { font: 800 7.6cqw 'Saira Condensed', sans-serif; }
-.fut-club { width: 11.5cqw; height: 11.5cqw; border-radius: 2.4cqw; box-shadow: 0 .6cqw 1.6cqw rgba(0, 0, 0, .35); }
+.fut-club { width: 12cqw; height: 14cqw; background: var(--club, var(--ln));
+  -webkit-mask: url(../img/logo.svg) center / contain no-repeat; mask: url(../img/logo.svg) center / contain no-repeat; }
 .fut-name { left: 7%; right: 7%; top: 54%; text-align: center; padding-bottom: 1.4cqw;
   font: 800 10.5cqw/1.05 'Saira Condensed', sans-serif; text-transform: uppercase; letter-spacing: .03em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: var(--namesh, none);
@@ -553,7 +554,7 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .hof-empty { font-size: 13px; opacity: .7; padding: 18px 0; }
 
 /* ---------- Logo im Hero */
-.hero-logo { width: 96px; height: 96px; display: block; margin: 0 auto 12px; filter: drop-shadow(0 0 22px rgba(7, 244, 104, .35)); animation: logoin .7s cubic-bezier(.2, .8, .2, 1) both; }
+.hero-logo { height: 130px; width: auto; display: block; margin: 0 auto 12px; filter: drop-shadow(0 0 22px rgba(7, 244, 104, .35)); animation: logoin .7s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes logoin { from { opacity: 0; transform: translateY(-10px) scale(.85) rotate(-6deg); } }
 
 /* ---------- Goldener Schuh – meiste Tore */

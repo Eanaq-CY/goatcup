@@ -199,7 +199,7 @@ function playerCard(u, { link = true, big = false } = {}) {
       ${tier === 'icon' ? `<div class="fut-crown">${CROWN}</div>` : tagTxt ? `<div class="fut-tag">${tagTxt}</div>` : ''}
       <div class="fut-photo">${photo}</div>
       <div class="fut-l"><b class="fut-ovr">${ovr}</b><span class="fut-pos">${pos}</span><i class="fut-sep"></i>
-        <span class="fut-tr">${s.titles ? '🏆' : '⚽'}<small>${s.titles || ''}</small></span><img class="fut-club" src="img/logo.svg" alt=""></div>
+        <span class="fut-tr">${s.titles ? '🏆' : '⚽'}<small>${s.titles || ''}</small></span><i class="fut-club"></i></div>
       <div class="fut-name">${esc(nm)}${isBirthday(u.birthdate) ? ' 🎂' : ''}</div>
       <div class="fut-stats"><div class="fut-col">${st.slice(0, 3).map(stat).join('')}</div><i></i><div class="fut-col">${st.slice(3).map(stat).join('')}</div></div>
       ${badges.length ? `<div class="fut-badges">${badges.map(b => `<span title="${CARD_TYPES[b].name}">${CARD_TYPES[b].emoji}</span>`).join('')}</div>` : ''}
