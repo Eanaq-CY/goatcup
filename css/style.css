@@ -427,8 +427,13 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .fut-ovr { font: 800 19cqw/.82 'Saira Condensed', sans-serif; color: var(--ovr, var(--tx)); text-shadow: var(--ovrsh, none); }
 .fut-pos { font: 700 8.6cqw/1 'Saira Condensed', sans-serif; letter-spacing: .02em; }
 .fut-sep { width: 70%; height: 1px; background: var(--ln); opacity: .6; margin: .8cqw 0; }
-.fut-tr { font-size: 7.6cqw; line-height: 1; display: flex; align-items: center; gap: .6cqw; }
-.fut-tr small { font: 800 7.6cqw 'Saira Condensed', sans-serif; }
+.fut-tr { line-height: 1; display: flex; flex-direction: column; align-items: center; gap: .4cqw; margin-top: .6cqw; }
+.fut-tr small { font: 800 8cqw/1 'Saira Condensed', sans-serif; }
+.fut-tr.none { opacity: .4; }
+.fut-cup { width: 15cqw; height: 17.5cqw; background: var(--cup, var(--ln)); filter: drop-shadow(0 .4cqw .6cqw rgba(0, 0, 0, .25));
+  -webkit-mask: url(../img/logo.svg) center / contain no-repeat; mask: url(../img/logo.svg) center / contain no-repeat; }
+.fut-hero, .fut-boot, .fut-fire { --cup: linear-gradient(#ffe9a3, #c9962e); }
+.fut-icon { --cup: linear-gradient(#e9cd78, #8a6513); }
 .fut-club { width: 12cqw; height: 14cqw; background: var(--club, var(--ln));
   -webkit-mask: url(../img/logo.svg) center / contain no-repeat; mask: url(../img/logo.svg) center / contain no-repeat; }
 .fut-name { left: 7%; right: 7%; top: 54%; text-align: center; padding-bottom: 1.4cqw;
