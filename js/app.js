@@ -125,6 +125,57 @@ function ranking() {
     .sort((a, b) => b.s.titles - a.s.titles || b.s.second - a.s.second || b.s.third - a.s.third || b.s.won - a.s.won || a.s.lost - b.s.lost || dname(a.u).localeCompare(dname(b.u)));
 }
 
+// ================================================================ Spielerkarten (Gold / Hero / Icon)
+function cardInfo(id) {
+  const s = statOf(id), champ = id === championId();
+  const tier = champ ? 'icon' : s.titles > 0 ? 'hero' : 'gold';
+  const rate = s.played ? Math.min(1, s.won / s.played) : 0;
+  let ovr = Math.round(58 + rate * 22 + Math.min(s.played, 40) * 0.3 + s.titles * 4 + s.second * 2 + s.third);
+  if (tier === 'hero') ovr = Math.max(ovr, 84);
+  if (tier === 'icon') ovr = Math.max(ovr, 90);
+  ovr = Math.min(99, ovr);
+  const gpg = s.played ? s.gf / s.played : 0;
+  const pos = !s.played ? 'NEU' : gpg >= 2.5 ? 'ST' : gpg >= 1.8 ? 'ZOM' : gpg >= 1.2 ? 'ZM' : gpg >= 0.7 ? 'ZDM' : 'IV';
+  return { s, tier, ovr, pos, rate: Math.round(rate * 100) };
+}
+const TIER_TAG = { gold: '', hero: 'HERO', icon: 'GOAT' };
+function playerCard(u, { link = true, big = false } = {}) {
+  const { s, tier, ovr, pos, rate } = cardInfo(u.id);
+  const nm = dname(u);
+  const photo = u.photo ? `<img src="${esc(u.photo)}" alt="" loading="lazy">` : `<span class="fut-ini">${esc(initials(nm))}</span>`;
+  const st = [[s.titles, 'TIT'], [s.won, 'SIE'], [s.gf, 'TOR'], [s.tournaments, 'TUR'], [s.played, 'SPI'], [rate, 'QUO']];
+  const stat = ([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`;
+  const tag = link ? 'a' : 'div';
+  return `<${tag} class="fut fut-${tier}${big ? ' fut-big' : ''}"${link ? ` href="#/spieler/${u.id}"` : ''} title="${esc(nm)} – ${tier === 'icon' ? 'Amtierender GOAT' : tier === 'hero' ? 'Turniersieger' : 'Spieler'}">
+    <div class="fut-frame"><div class="fut-in">
+      <div class="fut-bg"></div>
+      ${tier === 'icon' ? `<div class="fut-crown">${CROWN}</div>` : TIER_TAG[tier] ? `<div class="fut-tag">${TIER_TAG[tier]}</div>` : ''}
+      <div class="fut-photo">${photo}</div>
+      <div class="fut-l"><b class="fut-ovr">${ovr}</b><span class="fut-pos">${pos}</span><i class="fut-sep"></i>
+        <span class="fut-tr">${s.titles ? '🏆' : '⚽'}<small>${s.titles || ''}</small></span><img class="fut-club" src="img/logo.svg" alt=""></div>
+      <div class="fut-name">${esc(nm)}${isBirthday(u.birthdate) ? ' 🎂' : ''}</div>
+      <div class="fut-stats"><div class="fut-col">${st.slice(0, 3).map(stat).join('')}</div><i></i><div class="fut-col">${st.slice(3).map(stat).join('')}</div></div>
+      <div class="fut-shine"></div>
+    </div></div></${tag}>`;
+}
+// 3D-Neigung beim Hovern / Wischen
+function tiltCard(e) {
+  const c = e.target.closest?.('.fut'); if (!c) return;
+  const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  c.style.setProperty('--rx', ((0.5 - y) * 18).toFixed(1) + 'deg');
+  c.style.setProperty('--ry', ((x - 0.5) * 20).toFixed(1) + 'deg');
+  c.style.setProperty('--mx', (x * 100).toFixed(0) + '%');
+  c.style.setProperty('--my', (y * 100).toFixed(0) + '%');
+  c.classList.add('tilt');
+}
+function untiltCard(e) {
+  const c = e.target.closest?.('.fut'); if (!c || c.contains(e.relatedTarget)) return;
+  c.classList.remove('tilt'); ['--rx', '--ry', '--mx', '--my'].forEach(p => c.style.removeProperty(p));
+}
+document.addEventListener('pointermove', tiltCard);
+document.addEventListener('pointerout', untiltCard);
+document.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') untiltCard({ target: e.target, relatedTarget: null }); });
+
 // ================================================================ Komponenten
 function matchCard(t, m, lookup) {
   if (m.bye) {
@@ -417,10 +468,8 @@ function pageTurnier(id) {
 function pageSpieler() {
   const rk = ranking();
   let h = `<div class="page-head"><h1>Spieler</h1>${isAdmin() ? '<button class="btn sm" id="add-guest">+ Spieler</button>' : ''}</div>`;
-  h += rk.length ? `<div class="pgrid">${rk.map(({ u, s }) => `<a class="pcard" href="#/spieler/${u.id}">
-    ${avatar(u, 'lg')}<b>${esc(dname(u))}${isBirthday(u.birthdate) ? ' 🎂' : ''}</b>
-    <span class="sub">${u.birthdate ? age(u.birthdate) + ' Jahre' : (u.guest ? 'Gastspieler' : '&nbsp;')}</span>
-    <div class="pc-stats"><span>🏆 ${s.titles}</span><span>${s.played} Spiele</span></div></a>`).join('')}</div>`
+  h += rk.length ? `<p class="hint fut-legend"><span class="lg-gold">Gold</span> Spieler · <span class="lg-hero">Hero</span> Turniersieger · <span class="lg-icon">Icon</span> amtierender GOAT</p>
+    <div class="futgrid">${rk.map(({ u }) => playerCard(u)).join('')}</div>`
     : empty('Noch keine Spieler. Registriert euch unter „Profil“!');
   return { html: h, mount() {
     const b = document.getElementById('add-guest');
@@ -437,11 +486,10 @@ function pageSpielerDetail(id) {
   const s = statOf(id);
   const rate = s.played ? Math.min(100, Math.round(s.won / s.played * 100)) : 0;
   const diff = s.gf - s.ga;
-  let h = `<div class="profile-head">${avatar(u, 'xl')}
-    <h1>${esc(dname(u))}${isBirthday(u.birthdate) ? ' 🎂' : ''}</h1>
+  let h = `<div class="profile-head">${playerCard(u, { link: false, big: true })}
+    <h1 class="sr-only">${esc(dname(u))}</h1>
     ${u.admin || isSuper(id) ? '<span class="pill admin">👑 Admin</span>' : ''}
     <div class="sub">${u.username ? '@' + esc(u.username) : 'Gastspieler'}${u.birthdate ? ` · ${fmtBirth(u.birthdate)} (${age(u.birthdate)} J.)` : ''}</div>
-    ${s.titles ? `<div class="trophies">${'🏆'.repeat(Math.min(s.titles, 10))}</div>` : ''}
     ${isAdmin() || S.me?.uid === id ? `<button class="btn ghost sm" id="edit-p">✏️ Bearbeiten</button>` : ''}</div>`;
   h += `<div class="tiles">
     <div class="tile gold"><b>${s.titles}</b><span>Titel</span></div>
@@ -514,6 +562,7 @@ function pageProfil() {
   }
   const u = S.users[S.me.uid] || { id: S.me.uid, username: S.me.username, name: S.me.username };
   const h = `<div class="page-head"><h1>Mein Profil</h1>${isAdmin() ? '<span class="pill admin">👑 Admin</span>' : ''}</div>
+    <div class="profile-head">${playerCard(u, { big: true })}</div>
     <div class="card">${profileForm(u)}<button class="btn block" id="pf-save">Speichern</button></div>
     <div class="btn-row center"><a class="btn ghost" href="#/spieler/${u.id}">Meine Statistik</a><button class="btn ghost" id="logout">Abmelden</button></div>
     ${DEMO ? `<div class="card demo-box"><b>🧪 Demo-Modus</b><div class="btn-row"><button class="btn ghost sm" id="seed">Beispieldaten laden</button><button class="btn ghost sm" id="wipe">Alles löschen</button></div></div>` : ''}`;
