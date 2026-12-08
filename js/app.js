@@ -148,14 +148,15 @@ function playerCard(u, { link = true, big = false } = {}) {
   const tag = link ? 'a' : 'div';
   return `<${tag} class="fut fut-${tier}${big ? ' fut-big' : ''}"${link ? ` href="#/spieler/${u.id}"` : ''} title="${esc(nm)} – ${tier === 'icon' ? 'Amtierender GOAT' : tier === 'hero' ? 'Turniersieger' : 'Spieler'}">
     <div class="fut-frame"><div class="fut-in">
-      <div class="fut-bg"></div>
+      <div class="fut-bg"></div><div class="fut-rays"></div>${tier === 'gold' ? '' : '<div class="fut-sparks"></div>'}
       ${tier === 'icon' ? `<div class="fut-crown">${CROWN}</div>` : TIER_TAG[tier] ? `<div class="fut-tag">${TIER_TAG[tier]}</div>` : ''}
       <div class="fut-photo">${photo}</div>
       <div class="fut-l"><b class="fut-ovr">${ovr}</b><span class="fut-pos">${pos}</span><i class="fut-sep"></i>
         <span class="fut-tr">${s.titles ? '🏆' : '⚽'}<small>${s.titles || ''}</small></span><img class="fut-club" src="img/logo.svg" alt=""></div>
       <div class="fut-name">${esc(nm)}${isBirthday(u.birthdate) ? ' 🎂' : ''}</div>
       <div class="fut-stats"><div class="fut-col">${st.slice(0, 3).map(stat).join('')}</div><i></i><div class="fut-col">${st.slice(3).map(stat).join('')}</div></div>
-      <div class="fut-shine"></div>
+      <div class="fut-stars">${tier === 'icon' ? '★★★' : tier === 'hero' ? '★★' : '★'}</div>
+      <div class="fut-holo"></div><div class="fut-shine"></div>
     </div></div></${tag}>`;
 }
 // 3D-Neigung beim Hovern / Wischen
@@ -166,13 +167,16 @@ function tiltCard(e) {
   c.style.setProperty('--ry', ((x - 0.5) * 20).toFixed(1) + 'deg');
   c.style.setProperty('--mx', (x * 100).toFixed(0) + '%');
   c.style.setProperty('--my', (y * 100).toFixed(0) + '%');
+  c.style.setProperty('--px', (x - 0.5).toFixed(3));
+  c.style.setProperty('--py', (y - 0.5).toFixed(3));
   c.classList.add('tilt');
 }
 function untiltCard(e) {
   const c = e.target.closest?.('.fut'); if (!c || c.contains(e.relatedTarget)) return;
-  c.classList.remove('tilt'); ['--rx', '--ry', '--mx', '--my'].forEach(p => c.style.removeProperty(p));
+  c.classList.remove('tilt'); ['--rx', '--ry', '--mx', '--my', '--px', '--py'].forEach(p => c.style.removeProperty(p));
 }
 document.addEventListener('pointermove', tiltCard);
+document.addEventListener('pointerdown', tiltCard);
 document.addEventListener('pointerout', untiltCard);
 document.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') untiltCard({ target: e.target, relatedTarget: null }); });
 
@@ -395,8 +399,7 @@ function pageHome() {
   let h = `<section class="hero"><div class="hero-glow"></div>
     <div class="hero-in"><img class="hero-logo" src="img/logo.svg" alt="Goatcup-Logo"><div class="kicker">⚽ FC27-Turnier</div><h1>GOAT<span>CUP</span></h1><div class="hero-year">2026</div><p>Wer ist der Greatest of All Time?</p></div></section>`;
   if (champ) {
-    h += `<a class="champ-banner" href="#/spieler/${champ.id}">${avatar(champ, 'lg')}
-      <div><small>Amtierender GOAT</small><b>${esc(dname(champ))}</b><span>${'🏆'.repeat(Math.min(statOf(champ.id).titles, 8))} ${statOf(champ.id).titles}× Champion</span></div></a>`;
+    h += `<section class="goat-spot"><div class="goat-label">Amtierender GOAT</div>${playerCard(champ, { big: true })}</section>`;
   }
   if (!cur) {
     h += empty('<div class="big">🏟️</div>Noch kein Turnier gestartet.', isAdmin() ? '<a class="btn" href="#/neu">+ Turnier starten</a>' : '');
