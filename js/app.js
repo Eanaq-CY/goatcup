@@ -541,7 +541,7 @@ function pageTurnier(id) {
   if (t.format !== 'manual') h += `<p class="hint">Tippe auf ein Spiel für Infos${isAdmin() ? ' oder um das Ergebnis einzutragen' : ''}.</p>`;
   if (t.format === 'manual') h += `<p class="hint">📜 Nachgetragenes Turnier – nur die Platzierungen sind erfasst.</p>` + podiumHTML(t);
   if (t.format === 'league') h += section('Liga', groupsHTML(t));
-  if (t.format === 'groups') h += section(t.groups.length === 1 ? 'Liga' : 'Gruppenphase', groupsHTML(t));
+  if (t.format === 'groups') h += section(t.groups.length === 1 ? 'Liga' : 'Gruppenphase', groupsHTML(t), t.groups.length > 1 ? '<button class="link link-btn2" id="t-draw">🎬 Auslosung ansehen</button>' : '');
   if (t.format === 'single') h += `<div class="list">${t.r1.map(m => matchRow({ t, m }, true)).join('')}</div>`;
   if (t.format === 'll') h += section('Runde 1', llHTML(t));
   if (!['manual', 'league', 'single'].includes(t.format)) h += section(t.format === 'ko' ? 'Turnierbaum' : 'K.-o.-Phase', bracketHTML(t));
@@ -554,6 +554,7 @@ function pageTurnier(id) {
   if (isAdmin()) h += section('Admin', `<div class="btn-row"><button class="btn ghost" id="t-edit">✏️ Bearbeiten</button><button class="btn danger" id="t-del">🗑️ ${t.format === 'single' ? 'Spiel' : 'Turnier'} löschen</button></div>
     <p class="hint">${t.format === 'manual' ? 'Name, Datum und Platzierungen ändern.' : 'Name und Datum ändern. Ergebnisse änderst du, indem du auf ein Spiel tippst.'}</p>`);
   return { html: h, mount() {
+    const dr = document.getElementById('t-draw'); if (dr) dr.onclick = () => openDraw(t, { replay: true });
     if (!isAdmin()) return;
     document.getElementById('t-edit').onclick = () => t.format === 'manual' ? openManualEditor(t) : openTournamentEditor(t);
     document.getElementById('t-del').onclick = async () => {
@@ -767,7 +768,7 @@ function pageNeu() {
     if (n >= 2) {
       h += section('Vorschau', planHTML(n, NT, NT.third) + (NT.mode === 'random' ? '<p class="hint">Vorschau in Auswahl-Reihenfolge – beim Start wird neu gemischt.</p>' : '') +
         previewHTML(n, NT, NT.sel, id => ({ ...userById(id), preview: true }), NT.third));
-      h += `<button class="btn block big-btn" id="nt-start">🚀 Turnier starten</button>`;
+      h += `<button class="btn block big-btn" id="nt-start">${NT.format === 'groups' ? '🎲 Auslosung starten' : '🚀 Turnier starten'}</button>`;
     } else h += empty('Wähle mindestens 2 Spieler aus.');
   }
   return { html: h, mount() {
@@ -801,11 +802,81 @@ function pageNeu() {
       if (S.tournaments.some(t => t.status === 'running') && !confirm('Es läuft noch ein Turnier. Trotzdem ein neues starten?')) return;
       const players = NT.mode === 'random' ? B.shuffle(NT.sel) : [...NT.sel];
       const t = B.createTournament({ name: NT.name.trim() || 'Goatcup', players, thirdPlace: NT.third, format: NT.format, groups: NT.groups, advance: NT.advance, double: !!NT.double });
-      if (await run(() => db.saveTournament(t), 'Turnier gestartet! 🏆')) {
-        NT.sel = []; NT.name = ''; location.hash = '#/turnier/' + t.id;
-      }
+      const save = async () => {
+        const ok = await run(() => db.saveTournament(t), 'Turnier gestartet! 🏆');
+        if (ok) { NT.sel = []; NT.name = ''; location.hash = '#/turnier/' + t.id; }
+        return ok;
+      };
+      if (t.format === 'groups') openDraw(t, { onDone: save }); else await save();
     };
   } };
+}
+
+// ---------------------------------------------------------------- Auslosungs-Show (Gruppenphase)
+function openDraw(t, { onDone = null, replay = false } = {}) {
+  const G = t.groups, max = Math.max(...G.map(g => g.players.length)), seq = [];
+  for (let r = 0; r < max; r++) for (let gi = 0; gi < G.length; gi++) if (G[gi].players[r]) seq.push({ id: G[gi].players[r], gi, r });
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const el = document.createElement('div');
+  el.className = 'draw';
+  el.innerHTML = `<div class="draw-rays"></div><div class="draw-in">
+    <div class="draw-head"><small>🎲 Live-Auslosung</small><b>${esc(t.name)}</b><span class="draw-lbl">Gleich geht's los …</span></div>
+    <div class="draw-stage">
+      <div class="pot"><div class="pot-glow"></div><div class="pot-balls">${seq.map(() => `<i style="--x:${rnd(14, 78).toFixed(0)}%;--y:${rnd(30, 74).toFixed(0)}%;--d:${rnd(0, 1.2).toFixed(2)}s;--h:${rnd(0, 360).toFixed(0)}"></i>`).join('')}</div><div class="pot-glass"></div><div class="pot-rim"></div></div>
+      <div class="draw-reveal"></div>
+    </div>
+    <div class="draw-groups g${Math.min(G.length, 4)}">${G.map((g, gi) => `<div class="dg" data-g="${gi}"><div class="dg-h">Gruppe ${g.name}</div>${g.players.map((_, r) => `<div class="dslot" data-s="${gi}-${r}"><span class="q">?</span></div>`).join('')}</div>`).join('')}</div>
+    <div class="draw-foot"><button class="btn ghost sm" id="dr-fast">⚡ Schneller</button><button class="btn ghost sm" id="dr-skip">⏩ Überspringen</button></div>
+  </div>`;
+  document.body.appendChild(el); document.body.classList.add('noscroll');
+  const $ = q => el.querySelector(q), pot = $('.pot'), reveal = $('.draw-reveal'), lbl = $('.draw-lbl');
+  let speed = 1, skip = false; const wakers = new Set();
+  const wait = ms => new Promise(res => {
+    if (skip) return res();
+    const f = () => { clearTimeout(tm); wakers.delete(f); res(); };
+    const tm = setTimeout(f, ms / speed); wakers.add(f);
+  });
+  $('#dr-fast').onclick = e => { speed = speed === 1 ? 2.5 : 1; e.currentTarget.classList.toggle('on', speed > 1); e.currentTarget.textContent = speed > 1 ? '🐢 Normal' : '⚡ Schneller'; };
+  $('#dr-skip').onclick = () => { skip = true; wakers.forEach(f => f()); };
+  const close = () => { el.classList.add('out'); document.body.classList.remove('noscroll'); setTimeout(() => el.remove(), 350); };
+  const fill = x => {
+    const sl = $(`[data-s="${x.gi}-${x.r}"]`), u = userById(x.id);
+    sl.innerHTML = `${avatar(u, 'xs')}<span>${esc(dname(u))}</span>`; sl.classList.add('on');
+  };
+  const balls = [...el.querySelectorAll('.pot-balls i')];
+  (async () => {
+    await wait(900);
+    for (let i = 0; i < seq.length; i++) {
+      const x = seq[i], grp = $(`[data-g="${x.gi}"]`);
+      balls[i]?.classList.add('gone');
+      if (skip) { fill(x); continue; }
+      if (x.gi === 0) { lbl.textContent = `Ziehung ${x.r + 1} von ${max}`; lbl.classList.remove('pop'); void lbl.offsetWidth; lbl.classList.add('pop'); }
+      grp.classList.add('target');
+      pot.classList.add('shake'); await wait(1000); pot.classList.remove('shake');
+      reveal.innerHTML = '<div class="dball"><span>?</span></div>'; await wait(800);
+      if (skip) { reveal.innerHTML = ''; grp.classList.remove('target'); fill(x); continue; }
+      const u = userById(x.id);
+      reveal.innerHTML = `<div class="dcard"><div class="dflash"></div>${avatar(u, 'xl')}<b>${esc(dname(u))}</b><span class="dgrp">Gruppe ${G[x.gi].name}</span></div>`;
+      await wait(1300);
+      const card = reveal.querySelector('.dcard'), sl = $(`[data-s="${x.gi}-${x.r}"]`);
+      if (!skip && card && sl) {
+        sl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        const a = card.getBoundingClientRect(), b = sl.getBoundingClientRect();
+        await card.animate([{ transform: 'none', opacity: 1 },
+          { transform: `translate(${b.left + b.width / 2 - (a.left + a.width / 2)}px, ${b.top + b.height / 2 - (a.top + a.height / 2)}px) scale(.25)`, opacity: .3 }],
+          { duration: 600 / speed, easing: 'cubic-bezier(.55, 0, .75, .4)', fill: 'forwards' }).finished;
+      }
+      reveal.innerHTML = ''; fill(x); grp.classList.remove('target');
+      await wait(350);
+    }
+    lbl.textContent = 'Fertig!'; el.classList.add('done');
+    reveal.innerHTML = `<div class="draw-end"><b>Die Gruppen stehen! 🔥</b><button class="btn big-btn" id="dr-go">${replay ? 'Schließen' : '🚀 Turnier starten'}</button></div>`;
+    el.insertAdjacentHTML('beforeend', `<div class="confetti">${Array.from({ length: 40 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i * 137) % 2600}ms"></i>`).join('')}</div>`);
+    $('#dr-go').onclick = async () => { if (onDone && !(await onDone())) return; close(); };
+    if (replay) $('.draw-foot').innerHTML = '';
+    else $('.draw-foot').innerHTML = '<button class="btn ghost sm" id="dr-cancel">✕ Abbrechen (nichts speichern)</button>';
+    const cc = $('#dr-cancel'); if (cc) cc.onclick = close;
+  })();
 }
 
 // ---------------------------------------------------------------- Platzierungen (nachgetragene Turniere)

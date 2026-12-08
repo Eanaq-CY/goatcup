@@ -650,3 +650,72 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .pack-txt b { font: 800 30px 'Saira Condensed', sans-serif; color: #fff; }
 .pack-txt span { color: var(--muted); font-size: 14px; }
 .pack-txt em { margin-top: 10px; font-style: normal; font-size: 12px; color: var(--muted); opacity: .6; }
+
+/* ================================================================ Auslosungs-Show */
+.link-btn2 { background: none; border: 0; color: var(--gold); font: 600 13px Inter, sans-serif; cursor: pointer; padding: 4px 0; }
+.draw { position: fixed; inset: 0; z-index: 150; overflow-y: auto; overflow-x: hidden; color: var(--text);
+  background: radial-gradient(ellipse at 50% 18%, #0d3a22 0%, #04140b 45%, #000 80%); animation: packbg .4s ease both; }
+.draw.out { animation: packout .35s ease forwards; }
+.draw-rays { position: fixed; left: 50%; top: 26%; width: 1200px; height: 1200px; translate: -50% -50%; pointer-events: none;
+  background: repeating-conic-gradient(rgba(7, 244, 104, .07) 0deg 5deg, transparent 5deg 15deg);
+  -webkit-mask-image: radial-gradient(circle, #000, transparent 55%); mask-image: radial-gradient(circle, #000, transparent 55%); animation: futspin 50s linear infinite; }
+.draw-in { position: relative; max-width: 560px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 16px 28px; display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
+.draw-head { text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.draw-head small { font: 700 12px 'Saira Condensed', sans-serif; letter-spacing: .3em; text-transform: uppercase; color: var(--gold); }
+.draw-head b { font: 900 30px/1.1 'Saira Condensed', sans-serif; }
+.draw-lbl { font: 700 14px 'Saira Condensed', sans-serif; letter-spacing: .15em; text-transform: uppercase; color: var(--muted); }
+.draw-lbl.pop { animation: lblpop .6s cubic-bezier(.2, 1.6, .4, 1); color: #fff; }
+@keyframes lblpop { from { transform: scale(1.6); opacity: 0; } }
+
+.draw-stage { position: relative; height: 230px; display: flex; align-items: center; justify-content: center; }
+.pot { position: absolute; left: 50%; top: 50%; width: 190px; height: 170px; translate: -50% -42%; transition: opacity .4s, transform .4s; }
+.draw.done .pot { opacity: .15; transform: scale(.85); }
+.pot-glow { position: absolute; inset: -30px; border-radius: 50%; background: radial-gradient(circle, rgba(7, 244, 104, .35), transparent 65%); animation: potglow 2s ease-in-out infinite; }
+@keyframes potglow { 50% { opacity: .5; transform: scale(.92); } }
+.pot-glass { position: absolute; inset: 0; border-radius: 50% 50% 46% 46% / 40% 40% 60% 60%;
+  background: radial-gradient(ellipse at 32% 28%, rgba(255, 255, 255, .35), transparent 30%), radial-gradient(ellipse at 50% 60%, rgba(140, 255, 190, .08), rgba(7, 244, 104, .18) 70%, rgba(7, 244, 104, .35));
+  border: 2px solid rgba(160, 255, 200, .55); box-shadow: inset 0 -18px 30px rgba(0, 0, 0, .35), 0 10px 30px rgba(0, 0, 0, .5); }
+.pot-rim { position: absolute; left: 14%; right: 14%; top: -4px; height: 14px; border-radius: 50%; border: 2px solid rgba(160, 255, 200, .7); background: rgba(0, 0, 0, .5); }
+.pot-balls { position: absolute; inset: 0; border-radius: 50% 50% 46% 46% / 40% 40% 60% 60%; overflow: hidden; }
+.pot-balls i { position: absolute; left: var(--x); top: var(--y); width: 26px; height: 26px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, hsl(var(--h) 0% 88%) 40%, #9aa49f 100%); box-shadow: 0 2px 4px rgba(0, 0, 0, .4);
+  animation: ballbob 2.4s ease-in-out var(--d) infinite; transition: transform .4s, opacity .4s; }
+.pot-balls i::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: var(--gold); opacity: .8; }
+.pot-balls i.gone { transform: translateY(-120px) scale(.4); opacity: 0; }
+@keyframes ballbob { 50% { transform: translateY(-4px) rotate(20deg); } }
+.pot.shake { animation: potshake .25s ease-in-out infinite; }
+.pot.shake .pot-balls i { animation: balljump .3s ease-in-out var(--d) infinite alternate; }
+@keyframes potshake { 0%, 100% { rotate: 0deg; } 25% { rotate: -5deg; } 75% { rotate: 5deg; } }
+@keyframes balljump { from { transform: translate(-6px, 4px); } to { transform: translate(8px, -22px) rotate(160deg); } }
+
+.draw-reveal { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; }
+.dball { width: 86px; height: 86px; border-radius: 50%; display: grid; place-items: center; font: 900 40px 'Saira Condensed', sans-serif; color: #06331a;
+  background: radial-gradient(circle at 35% 30%, #fff, #d9ffe9 40%, #07f468 100%); box-shadow: 0 0 40px rgba(7, 244, 104, .7), 0 10px 20px rgba(0, 0, 0, .5);
+  animation: dballin .8s cubic-bezier(.2, 1.4, .4, 1) both; }
+.dball span { animation: dballq .4s ease-in-out infinite alternate; }
+@keyframes dballin { 0% { transform: translateY(70px) scale(.2); opacity: 0; } 100% { transform: translateY(-10px); } }
+@keyframes dballq { to { transform: scale(1.25) rotate(8deg); } }
+.dcard { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 26px 14px; border-radius: 22px;
+  background: linear-gradient(160deg, rgba(20, 40, 28, .95), rgba(4, 12, 8, .95)); border: 1px solid rgba(7, 244, 104, .6);
+  box-shadow: 0 0 50px rgba(7, 244, 104, .45), 0 20px 40px rgba(0, 0, 0, .6); animation: dcardin .7s cubic-bezier(.2, 1.3, .4, 1) both; translate: 0 -12px; }
+@keyframes dcardin { 0% { transform: scale(.3) rotateY(180deg); opacity: 0; filter: brightness(3); } 100% { transform: none; } }
+.dcard b { font: 900 26px/1 'Saira Condensed', sans-serif; }
+.dgrp { font: 800 14px 'Saira Condensed', sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #000; background: var(--gold); padding: 3px 12px; border-radius: 99px; animation: lblpop .5s .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+.dflash { position: absolute; left: 50%; top: 40%; width: 30px; height: 30px; border-radius: 50%; translate: -50% -50%; pointer-events: none;
+  background: radial-gradient(circle, #fff, rgba(7, 244, 104, .6) 40%, transparent 70%); animation: packflash .9s ease-out both; }
+.draw-end { display: flex; flex-direction: column; align-items: center; gap: 12px; animation: dcardin .6s ease both; }
+.draw-end b { font: 900 32px 'Saira Condensed', sans-serif; text-shadow: 0 0 20px rgba(7, 244, 104, .6); }
+
+.draw-groups { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.draw-groups.g1 { grid-template-columns: 1fr; }
+.dg { background: rgba(255, 255, 255, .04); border: 1px solid var(--line); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 6px; transition: border-color .3s, box-shadow .3s, background .3s; }
+.dg.target { border-color: var(--gold); box-shadow: 0 0 22px rgba(7, 244, 104, .35); background: rgba(7, 244, 104, .08); }
+.dg-h { font: 800 15px 'Saira Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.dslot { height: 34px; border-radius: 9px; border: 1px dashed var(--line2); display: flex; align-items: center; gap: 8px; padding: 0 8px; font-size: 13.5px; font-weight: 600; overflow: hidden; }
+.dslot .q { color: var(--muted); opacity: .5; margin: 0 auto; font-weight: 800; }
+.dslot.on { border-style: solid; border-color: rgba(7, 244, 104, .45); background: rgba(7, 244, 104, .1); animation: slotin .6s cubic-bezier(.2, 1.5, .4, 1); }
+.dslot.on span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes slotin { 0% { transform: scale(1.15); box-shadow: 0 0 24px var(--gold); } 100% { transform: none; } }
+.draw-foot { display: flex; justify-content: center; gap: 8px; margin-top: auto; }
+.draw-foot .btn.on { border-color: var(--gold); color: var(--gold); }
+.draw .confetti { position: fixed; }
