@@ -319,7 +319,7 @@ function pageHome() {
   const cur = running || ts[0];
   const champ = championId() ? userById(championId()) : null;
   let h = `<section class="hero"><div class="hero-glow"></div>
-    <div class="hero-in"><div class="kicker">⚽ FC27-Turnier</div><h1>GOAT<span>CUP</span></h1><p>Wer ist der Greatest of All Time?</p></div></section>`;
+    <div class="hero-in"><div class="kicker">⚽ FC27-Turnier</div><h1>GOAT<span>CUP</span></h1><div class="hero-year">2026</div><p>Wer ist der Greatest of All Time?</p></div></section>`;
   if (champ) {
     h += `<a class="champ-banner" href="#/spieler/${champ.id}">${avatar(champ, 'lg')}
       <div><small>Amtierender GOAT</small><b>${esc(dname(champ))}</b><span>${'🏆'.repeat(Math.min(statOf(champ.id).titles, 8))} ${statOf(champ.id).titles}× Champion</span></div></a>`;
