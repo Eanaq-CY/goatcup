@@ -30,10 +30,12 @@ const medal = p => p === 1 ? '🏆' : p === 2 ? '🥈' : p === 3 ? '🥉' : '';
 const isCup = t => t.format !== 'single';
 const sortedT = () => S.tournaments.filter(isCup).sort((a, b) => b.createdAt - a.createdAt);
 
-function championId() {
-  const f = S.tournaments.filter(t => isCup(t) && t.status === 'finished').sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0));
-  return f[0]?.winner || null;
-}
+// Sieger in Reihenfolge: neuester zuerst
+const winnersNewest = () => S.tournaments.filter(t => isCup(t) && t.status === 'finished' && t.winner)
+  .sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0)).map(t => t.winner);
+function championId() { return winnersNewest()[0] || null; }
+// Hero = Vorgänger-GOAT: der letzte Turniersieger vor dem amtierenden GOAT (immer nur einer)
+function heroId() { const w = winnersNewest(); return w.find(id => id !== w[0]) || null; }
 
 const CROWN = `<svg class="crown" viewBox="0 0 24 24" aria-label="Champion"><path d="M2 8.5l5 4 5-8 5 8 5-4-2.2 11H4.2z" fill="url(#gold)" stroke="#7a5200" stroke-width="1" stroke-linejoin="round"/><circle cx="12" cy="4" r="1.6" fill="#ffe27a"/><circle cx="2.2" cy="8.3" r="1.3" fill="#ffe27a"/><circle cx="21.8" cy="8.3" r="1.3" fill="#ffe27a"/></svg>`;
 const TROPHY = `<svg viewBox="0 0 24 24" class="trophy"><path d="M7 3h10v3h3v2a4 4 0 0 1-4 4h-.4A5 5 0 0 1 13 14.9V17h3v3H8v-3h3v-2.1A5 5 0 0 1 8.4 12H8a4 4 0 0 1-4-4V6h3zm0 5V8H6a2 2 0 0 0 1 1.7zm10 0v1.7A2 2 0 0 0 18 8z" fill="url(#gold)"/></svg>`;
@@ -128,7 +130,7 @@ function ranking() {
 // ================================================================ Spielerkarten (Gold / Hero / Icon)
 function cardInfo(id) {
   const s = statOf(id), champ = id === championId();
-  const tier = champ ? 'icon' : s.titles > 0 ? 'hero' : 'gold';
+  const tier = champ ? 'icon' : id === heroId() ? 'hero' : 'gold';
   const rate = s.played ? Math.min(1, s.won / s.played) : 0;
   let ovr = Math.round(58 + rate * 22 + Math.min(s.played, 40) * 0.3 + s.titles * 4 + s.second * 2 + s.third);
   if (tier === 'hero') ovr = Math.max(ovr, 84);
@@ -146,7 +148,7 @@ function playerCard(u, { link = true, big = false } = {}) {
   const st = [[s.titles, 'GOAT'], [s.won, 'SIE'], [s.gf, 'TOR'], [s.tournaments, 'TUR'], [s.played, 'SPI'], [rate, 'QUO']];
   const stat = ([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`;
   const tag = link ? 'a' : 'div';
-  return `<${tag} class="fut fut-${tier}${big ? ' fut-big' : ''}"${link ? ` href="#/spieler/${u.id}"` : ''} title="${esc(nm)} – ${tier === 'icon' ? 'Amtierender GOAT' : tier === 'hero' ? 'Turniersieger' : 'Spieler'}">
+  return `<${tag} class="fut fut-${tier}${big ? ' fut-big' : ''}"${link ? ` href="#/spieler/${u.id}"` : ''} title="${esc(nm)} – ${tier === 'icon' ? 'Amtierender GOAT' : tier === 'hero' ? 'Vorgänger-GOAT' : 'Spieler'}">
     <div class="fut-frame"><div class="fut-in">
       <div class="fut-bg"></div><div class="fut-rays"></div>${tier === 'gold' ? '' : '<div class="fut-sparks"></div>'}
       ${tier === 'icon' ? `<div class="fut-crown">${CROWN}</div>` : TIER_TAG[tier] ? `<div class="fut-tag">${TIER_TAG[tier]}</div>` : ''}
@@ -495,7 +497,7 @@ function pageSpieler() {
   const rk = ranking();
   let h = `<div class="page-head"><h1>Spieler</h1>${isAdmin() ? '<button class="btn sm" id="add-guest">+ Spieler</button>' : ''}</div>`;
   if (rk.length) h += section('Hall of Fame', hallOfFameHTML());
-  h += rk.length ? `<p class="hint fut-legend"><span class="lg-gold">Gold</span> Spieler · <span class="lg-hero">Hero</span> Turniersieger · <span class="lg-icon">Icon</span> amtierender GOAT</p>
+  h += rk.length ? `<p class="hint fut-legend"><span class="lg-gold">Gold</span> Spieler · <span class="lg-hero">Hero</span> Vorgänger-GOAT · <span class="lg-icon">Icon</span> amtierender GOAT</p>
     <div class="futgrid">${rk.map(({ u }) => playerCard(u)).join('')}</div>`
     : empty('Noch keine Spieler. Registriert euch unter „Profil“!');
   return { html: h, mount() {
