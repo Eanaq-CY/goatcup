@@ -561,13 +561,15 @@ function pageProfil() {
     return { html: h, mount: mountAuth };
   }
   const u = S.users[S.me.uid] || { id: S.me.uid, username: S.me.username, name: S.me.username };
-  const h = `<div class="page-head"><h1>Mein Profil</h1>${isAdmin() ? '<span class="pill admin">👑 Admin</span>' : ''}</div>
-    <div class="profile-head">${playerCard(u, { big: true })}</div>
-    <div class="card">${profileForm(u)}<button class="btn block" id="pf-save">Speichern</button></div>
-    <div class="btn-row center"><a class="btn ghost" href="#/spieler/${u.id}">Meine Statistik</a><button class="btn ghost" id="logout">Abmelden</button></div>
+  const h = `<div class="page-head"><h1>Mein Profil</h1>
+      <button class="icon-btn" id="pf-edit" aria-label="Profil bearbeiten" title="Profil bearbeiten"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    <div class="me-card">${playerCard(u, { big: true })}
+      <div class="me-sub">${isAdmin() ? '<span class="pill admin">👑 Admin</span>' : ''}<span>@${esc(u.username || S.me.username)}</span></div>
+      <p class="me-hint">Tippe auf deine Karte für deine komplette Statistik</p></div>
+    <div class="center"><button class="link-btn" id="logout">Abmelden</button></div>
     ${DEMO ? `<div class="card demo-box"><b>🧪 Demo-Modus</b><div class="btn-row"><button class="btn ghost sm" id="seed">Beispieldaten laden</button><button class="btn ghost sm" id="wipe">Alles löschen</button></div></div>` : ''}`;
   return { html: h, mount() {
-    mountProfileForm(app, u);
+    document.getElementById('pf-edit').onclick = () => openProfileEditor(u);
     document.getElementById('logout').onclick = () => run(() => db.logout(), 'Abgemeldet');
     mountDemo();
   } };
