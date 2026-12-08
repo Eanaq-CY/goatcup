@@ -143,7 +143,7 @@ function playerCard(u, { link = true, big = false } = {}) {
   const { s, tier, ovr, pos, rate } = cardInfo(u.id);
   const nm = dname(u);
   const photo = u.photo ? `<img src="${esc(u.photo)}" alt="" loading="lazy">` : `<span class="fut-ini">${esc(initials(nm))}</span>`;
-  const st = [[s.titles, 'TIT'], [s.won, 'SIE'], [s.gf, 'TOR'], [s.tournaments, 'TUR'], [s.played, 'SPI'], [rate, 'QUO']];
+  const st = [[s.titles, 'GOAT'], [s.won, 'SIE'], [s.gf, 'TOR'], [s.tournaments, 'TUR'], [s.played, 'SPI'], [rate, 'QUO']];
   const stat = ([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`;
   const tag = link ? 'a' : 'div';
   return `<${tag} class="fut fut-${tier}${big ? ' fut-big' : ''}"${link ? ` href="#/spieler/${u.id}"` : ''} title="${esc(nm)} – ${tier === 'icon' ? 'Amtierender GOAT' : tier === 'hero' ? 'Turniersieger' : 'Spieler'}">
