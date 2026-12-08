@@ -719,3 +719,12 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .draw-foot { display: flex; justify-content: center; gap: 8px; margin-top: auto; }
 .draw-foot .btn.on { border-color: var(--gold); color: var(--gold); }
 .draw .confetti { position: fixed; }
+
+/* Auslosung: Paarungen (Turnierbaum / Lucky Loser) */
+.draw-groups.pairs .dg { gap: 4px; }
+.dvs { text-align: center; font: 800 11px 'Saira Condensed', sans-serif; letter-spacing: .2em; color: var(--muted); text-transform: uppercase; line-height: 1; }
+.dg.bye { opacity: .85; border-style: dashed; }
+.dg.bye .dg-h { color: var(--muted); }
+.dg.match { animation: matchboom .9s ease; }
+@keyframes matchboom { 0% { box-shadow: 0 0 0 0 rgba(7, 244, 104, .8); } 40% { transform: scale(1.04); box-shadow: 0 0 0 10px rgba(7, 244, 104, 0), 0 0 30px rgba(7, 244, 104, .5); } 100% { transform: none; } }
+.draw-groups.pairs .dg.match .dvs { color: var(--gold); }
