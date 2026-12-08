@@ -218,7 +218,34 @@ function cardLegendHTML() {
   return `<details class="card-legend"><summary>🃏 Kartentypen erklärt</summary>
     <p class="hint">Jeder hat genau eine Karte – die seltenste, die er gerade verdient. Weitere Titel erscheinen als kleine Abzeichen auf der Karte.</p>
     <div class="cl-list">${[...CARD_ORDER, 'gold'].map((k, i) => { const T = CARD_TYPES[k]; return `<div class="cl-row">
-      <span class="cl-sw fut-${k}"><i>${T.emoji}</i></span><div><b>${i + 1}. ${T.name}</b>${T.count ? `<small>${T.count}</small>` : ''}<span>${T.desc}</span></div></div>`; }).join('')}</div></details>`;
+      <span class="cl-sw fut-${k}"><i>${T.emoji}</i></span><div><b>${i + 1}. ${T.name}</b>${T.count ? `<small>${T.count}</small>` : ''}<span>${T.desc}</span></div></div>`; }).join('')}</div></details>
+  <details class="card-legend"><summary>📈 So steigst du in der Wertung auf</summary>
+    <p class="hint">Die große Zahl oben links auf der Karte ist deine <b>Wertung</b> (max. 99). Sie wird nach jedem Spiel automatisch neu berechnet – sie kann also steigen, aber auch wieder fallen.</p>
+    <div class="ovr-tbl">
+      <div><span>Startwert</span><b>58</b></div>
+      <div><span>Siegquote <small>(100 % Siege = +22)</small></span><b>bis +22</b></div>
+      <div><span>Gespielte Spiele <small>(+0,3 pro Spiel, bis 40 Spiele)</small></span><b>bis +12</b></div>
+      <div><span>🏆 Turniersieg</span><b>+4</b></div>
+      <div><span>🥈 2. Platz</span><b>+2</b></div>
+      <div><span>🥉 3. Platz</span><b>+1</b></div>
+      <div><span>🔥 On Fire <small>(3+ Siege in Folge)</small></span><b>+3</b></div>
+      <div class="ovr-min"><span>⚔️ Hero-Karte</span><b>mind. 84</b></div>
+      <div class="ovr-min"><span>👑 Icon-Karte</span><b>mind. 90</b></div>
+    </div>
+    <p class="hint"><b>Beispiel:</b> 20 Spiele, 12 Siege (60 %), 1 Turniersieg → 58 + 13 + 6 + 4 = <b>81</b>.</p>
+    <h3 class="sub-h">Position</h3>
+    <p class="hint">Die Position unter der Wertung richtet sich nach deinen <b>Toren pro Spiel</b>:</p>
+    <div class="ovr-tbl pos">
+      <div><span><b>ST</b> Stürmer</span><b>ab 2,5</b></div>
+      <div><span><b>ZOM</b> Zentr. off. Mittelfeld</span><b>ab 1,8</b></div>
+      <div><span><b>ZM</b> Zentr. Mittelfeld</span><b>ab 1,2</b></div>
+      <div><span><b>ZDM</b> Zentr. def. Mittelfeld</span><b>ab 0,7</b></div>
+      <div><span><b>IV</b> Innenverteidiger</span><b>darunter</b></div>
+      <div><span><b>NEU</b></span><b>noch kein Spiel</b></div>
+    </div>
+    <h3 class="sub-h">Werte auf der Karte</h3>
+    <p class="hint"><b>GOAT</b> Turniersiege · <b>SIE</b> Siege · <b>TOR</b> geschossene Tore · <b>TUR</b> gespielte Turniere · <b>SPI</b> Spiele · <b>QUO</b> Siegquote in %</p>
+  </details>`;
 }
 
 // Pack-Opening: neue Spezialkarte für den eingeloggten Spieler
