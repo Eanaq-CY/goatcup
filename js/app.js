@@ -414,10 +414,35 @@ function pageHome() {
   }
   const recent = allPlayedMatches().slice(0, 5);
   if (recent.length) h += section('Letzte Ergebnisse', `<div class="list">${recent.map(x => matchRow(x)).join('')}</div>`, '<a class="link" href="#/spiele">Alle →</a>');
+  if (Object.keys(S.users).length) h += section('Hall of Fame', hallOfFameHTML());
   const rk = ranking().filter(x => x.s.tournaments > 0).slice(0, 5);
   if (rk.length) h += section('Ewige Tabelle', rankTable(rk), '<a class="link" href="#/spieler">Alle →</a>');
   if (isAdmin() && cur) h += `<a class="btn block big-btn new-btn" href="#/neu">＋ Neues Turnier</a>`;
   return h;
+}
+
+// ---------------------------------------------------------------- Hall of Fame
+function hallOfFameHTML() {
+  const all = Object.values(S.users).filter(u => !u.deleted).map(u => ({ u, s: statOf(u.id) }));
+  const best = (key, tie) => {
+    const max = Math.max(0, ...all.map(x => x.s[key]));
+    if (!max) return { max, list: [] };
+    return { max, list: all.filter(x => x.s[key] === max).sort(tie) };
+  };
+  const fame = best('titles', (a, b) => b.s.second - a.s.second || b.s.won - a.s.won);
+  const shame = best('lost', (a, b) => b.s.played - a.s.played);
+  const box = (cls, icon, title, d, unit, sub, emptyTxt) => {
+    const [first, ...rest] = d.list;
+    return `<div class="hof ${cls}"><div class="hof-t"><span>${icon}</span>${title}</div>${first ? `
+      <a class="hof-p" href="#/spieler/${first.u.id}">${avatar(first.u, 'lg')}<b>${esc(dname(first.u))}</b></a>
+      ${rest.length ? `<div class="hof-also">gleichauf: ${rest.map(x => `<a href="#/spieler/${x.u.id}">${esc(dname(x.u))}</a>`).join(', ')}</div>` : ''}
+      <div class="hof-n"><b>${d.max}</b><span>${unit}</span></div><small>${sub(first.s)}</small>`
+      : `<div class="hof-empty">${emptyTxt}</div>`}</div>`;
+  };
+  return `<div class="hof-grid">
+    ${box('fame', '🏆', 'Rekord-Champion', fame, fame.max === 1 ? 'Turniersieg' : 'Turniersiege', s => `${s.second}× Zweiter · ${s.third}× Dritter`, 'Noch kein Turnier entschieden')}
+    ${box('shame', '💀', 'Meiste Niederlagen', shame, shame.max === 1 ? 'Niederlage' : 'Niederlagen', s => `in ${s.played} Spielen · ${s.won} Siege`, 'Noch keiner hat verloren')}
+  </div>`;
 }
 
 function rankTable(rows) {
@@ -468,6 +493,7 @@ function pageTurnier(id) {
 function pageSpieler() {
   const rk = ranking();
   let h = `<div class="page-head"><h1>Spieler</h1>${isAdmin() ? '<button class="btn sm" id="add-guest">+ Spieler</button>' : ''}</div>`;
+  if (rk.length) h += section('Hall of Fame', hallOfFameHTML());
   h += rk.length ? `<p class="hint fut-legend"><span class="lg-gold">Gold</span> Spieler · <span class="lg-hero">Hero</span> Turniersieger · <span class="lg-icon">Icon</span> amtierender GOAT</p>
     <div class="futgrid">${rk.map(({ u }) => playerCard(u)).join('')}</div>`
     : empty('Noch keine Spieler. Registriert euch unter „Profil“!');

@@ -483,3 +483,27 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .me-hint { color: var(--muted); font-size: 12.5px; opacity: .7; margin: 0; }
 .link-btn { background: none; border: 0; color: var(--muted); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 8px 16px; }
 .link-btn:hover { color: #fca5a5; }
+
+/* ---------- Hall of Fame */
+.hof-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hof { position: relative; overflow: hidden; border-radius: var(--r); padding: 14px 10px 12px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+.hof::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.18) 45%, transparent 60%); background-size: 250% 100%; animation: hofshine 5s ease-in-out infinite; }
+@keyframes hofshine { 0%, 60% { background-position: 150% 0; } 100% { background-position: -100% 0; } }
+.hof.fame { background: radial-gradient(ellipse at 50% 0%, #6b4a12 0%, #2a1c06 55%, #120c03 100%); border: 1px solid #c9a43c; color: #f6e7bd; }
+.hof.shame { background: radial-gradient(ellipse at 50% 0%, #5a1518 0%, #250809 55%, #0f0405 100%); border: 1px solid #7a2a2e; color: #f3d0d0; }
+.hof-t { display: flex; align-items: center; gap: 6px; font: 800 13px 'Saira Condensed', sans-serif; letter-spacing: .1em; text-transform: uppercase; opacity: .9; }
+.hof-t span { font-size: 16px; }
+.hof-p { display: flex; flex-direction: column; align-items: center; gap: 6px; color: inherit; }
+.hof-p b { font: 800 18px 'Saira Condensed', sans-serif; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hof.fame .hof-p .av { box-shadow: 0 0 0 2px #e9c862, 0 0 18px rgba(233, 200, 98, .45); }
+.hof.shame .hof-p .av { box-shadow: 0 0 0 2px #b8484d; filter: saturate(.8); }
+.hof-n { display: flex; align-items: baseline; gap: 5px; }
+.hof-n b { font: 800 30px/1 'Saira Condensed', sans-serif; }
+.hof.fame .hof-n b { color: #ffd76a; }
+.hof.shame .hof-n b { color: #ff8a8f; }
+.hof-n span { font-size: 12px; opacity: .8; }
+.hof small { font-size: 11.5px; opacity: .65; }
+.hof-also { font-size: 11.5px; opacity: .75; }
+.hof-also a { color: inherit; text-decoration: underline; }
+.hof-empty { font-size: 13px; opacity: .7; padding: 18px 0; }
