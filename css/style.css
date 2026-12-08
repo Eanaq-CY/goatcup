@@ -407,8 +407,7 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .fut-frame { position: absolute; inset: 0; clip-path: var(--shield); background: var(--fr); padding: 2.6cqw; }
 .fut-in { position: relative; width: 100%; height: 100%; clip-path: var(--shield); overflow: hidden; background: var(--bgc); }
 .fut-in > * { position: absolute; }
-.fut-bg { inset: -4%; background: var(--deco, none); pointer-events: none;
-  transform: translate(calc(var(--px, 0) * 3cqw), calc(var(--py, 0) * 3cqw)); transition: transform .3s; }
+.fut-bg { inset: 0; background: var(--deco, none); pointer-events: none; }
 .fut-rays { left: 50%; top: 30%; width: 170%; aspect-ratio: 1; translate: -50% -50%; pointer-events: none;
   background: repeating-conic-gradient(from 0deg, var(--ray) 0deg 5deg, transparent 5deg 15deg);
   -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 55%); mask-image: radial-gradient(circle, #000 0%, transparent 55%);
@@ -420,10 +419,8 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
   animation: futsparks 7s linear infinite; mix-blend-mode: screen; }
 @keyframes futsparks { to { background-position: 3cqw -58cqw, 17cqw -65cqw, 9cqw -25cqw; } }
 
-.fut-photo { right: 2%; top: 7%; width: 68%; height: 50%; display: flex; align-items: flex-end; justify-content: center;
-  transform: translate(calc(var(--px, 0) * -7cqw), calc(var(--py, 0) * -5cqw)); transition: transform .3s;
+.fut-photo { right: 3%; top: 6%; width: 66%; height: 45%; display: flex; align-items: flex-end; justify-content: center;
   -webkit-mask-image: radial-gradient(ellipse 62% 66% at 50% 44%, #000 58%, transparent 100%); mask-image: radial-gradient(ellipse 62% 66% at 50% 44%, #000 58%, transparent 100%); }
-.fut.tilt .fut-photo, .fut.tilt .fut-bg { transition: none; }
 .fut-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; filter: var(--pf, none); }
 .fut-ini { font: 800 30cqw/1 'Saira Condensed', sans-serif; color: var(--ln); opacity: .55; margin-bottom: 4%; }
 .fut-l { left: 6%; top: 10%; width: 25%; display: flex; flex-direction: column; align-items: center; gap: 1.2cqw; }
@@ -433,11 +430,11 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .fut-tr { font-size: 7.6cqw; line-height: 1; display: flex; align-items: center; gap: .6cqw; }
 .fut-tr small { font: 800 7.6cqw 'Saira Condensed', sans-serif; }
 .fut-club { width: 11.5cqw; height: 11.5cqw; border-radius: 2.4cqw; box-shadow: 0 .6cqw 1.6cqw rgba(0, 0, 0, .35); }
-.fut-name { left: 7%; right: 7%; top: 55.5%; text-align: center; padding-bottom: 1.4cqw;
+.fut-name { left: 7%; right: 7%; top: 54%; text-align: center; padding-bottom: 1.4cqw;
   font: 800 10.5cqw/1.05 'Saira Condensed', sans-serif; text-transform: uppercase; letter-spacing: .03em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: var(--namesh, none);
   border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, transparent, var(--ln), transparent) 1; }
-.fut-stats { left: 9%; right: 9%; top: 66%; display: flex; justify-content: space-between; }
+.fut-stats { left: 9%; right: 9%; top: 65.5%; display: flex; justify-content: space-between; }
 .fut-stats > i { width: 1px; background: linear-gradient(transparent, var(--ln), transparent); margin: 0 2cqw; }
 .fut-col { flex: 1; display: flex; flex-direction: column; gap: .8cqw; }
 .fut-col div { display: flex; gap: 1.8cqw; align-items: baseline; justify-content: center; font: 700 8cqw/1 'Saira Condensed', sans-serif; }
@@ -454,7 +451,8 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .fut-holo { inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s; mix-blend-mode: color-dodge;
   background: linear-gradient(115deg, transparent 25%, rgba(255, 70, 190, .55) 38%, rgba(70, 255, 230, .55) 48%, rgba(255, 240, 80, .5) 58%, transparent 72%);
   background-size: 260% 260%; background-position: var(--mx, 50%) var(--my, 50%); }
-.fut:hover .fut-holo, .fut.tilt .fut-holo { opacity: var(--holo, .35); }
+.fut-hero:hover .fut-holo, .fut-hero.tilt .fut-holo, .fut-icon:hover .fut-holo, .fut-icon.tilt .fut-holo { opacity: var(--holo, .5); }
+.fut-gold .fut-holo { display: none; }
 .fut-shine { inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; mix-blend-mode: soft-light;
   background: radial-gradient(circle at var(--mx, 50%) var(--my, 20%), rgba(255, 255, 255, .95), transparent 45%); }
 .fut:hover .fut-shine, .fut.tilt .fut-shine { opacity: 1; }

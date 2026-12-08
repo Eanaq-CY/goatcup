@@ -167,13 +167,11 @@ function tiltCard(e) {
   c.style.setProperty('--ry', ((x - 0.5) * 20).toFixed(1) + 'deg');
   c.style.setProperty('--mx', (x * 100).toFixed(0) + '%');
   c.style.setProperty('--my', (y * 100).toFixed(0) + '%');
-  c.style.setProperty('--px', (x - 0.5).toFixed(3));
-  c.style.setProperty('--py', (y - 0.5).toFixed(3));
   c.classList.add('tilt');
 }
 function untiltCard(e) {
   const c = e.target.closest?.('.fut'); if (!c || c.contains(e.relatedTarget)) return;
-  c.classList.remove('tilt'); ['--rx', '--ry', '--mx', '--my', '--px', '--py'].forEach(p => c.style.removeProperty(p));
+  c.classList.remove('tilt'); ['--rx', '--ry', '--mx', '--my'].forEach(p => c.style.removeProperty(p));
 }
 document.addEventListener('pointermove', tiltCard);
 document.addEventListener('pointerdown', tiltCard);
