@@ -7,7 +7,8 @@ export const ROUND_NAMES = ['Finale', 'Halbfinale', 'Viertelfinale', 'Achtelfina
 export const FORMATS = {
   groups: { name: 'Gruppen + K.-o.', icon: '🏟️', short: 'Jeder spielt in seiner Gruppe gegen jeden, die Besten kommen in den K.-o.-Baum. Kein Freilos.' },
   ll: { name: 'Lucky Loser', icon: '🍀', short: 'In Runde 1 spielen alle. Sieger + knappste Verlierer füllen den Baum. Kein Freilos.' },
-  ko: { name: 'K.-o. mit Quali', icon: '⚔️', short: 'Klassischer K.-o.-Baum. Bei krummen Zahlen spielen einige zuerst eine Quali.' },
+  league: { name: 'Liga', icon: '📊', short: 'Jeder gegen jeden – wer am Ende oben steht, ist Champion. Wahlweise mit Hin- und Rückspiel. Kein Freilos.' },
+  ko: { name: 'Turnierbaum (K.-o.)', icon: '🌳', short: 'Der klassische Turnierbaum: Wer verliert, ist raus. Perfekt bei 4, 8, 16 … Spielern, sonst gibt es eine kurze Quali-Runde.' },
 };
 
 export function nextPow2(n) { let s = 2; while (s < n) s *= 2; return s; }
@@ -37,10 +38,10 @@ function blank(id, round, idx) {
 // ---------------------------------------------------------------- Abfragen
 export const isPlayable = m => !!(m && m.p1 && m.p2 && !m.bye && !m.na);
 export const isPlayed = m => isPlayable(m) && m.s1 != null && m.s2 != null;
-export const isStage = m => m.round === 'g' || m.round === 'q';
+export const isStage = m => m.round === 'g' || m.round === 'q' || m.round === 's';
 export function stageMatches(t) {
-  if (t.format === 'groups') return t.groups.flatMap(g => g.matches);
-  if (t.format === 'll') return t.r1;
+  if (t.format === 'groups' || t.format === 'league') return t.groups.flatMap(g => g.matches);
+  if (t.format === 'll' || t.format === 'single') return t.r1;
   return [];
 }
 export const allMatches = t => [...stageMatches(t), ...t.matches];
@@ -60,7 +61,8 @@ export function roundName(t, r) {
   return ROUND_NAMES[t.rounds - 1 - r] || `Runde ${r + 1}`;
 }
 export function matchLabel(t, m) {
-  if (m.round === 'g') return `Gruppe ${m.group} · ${m.md}. Spieltag`;
+  if (m.round === 's') return 'Einzelspiel';
+  if (m.round === 'g') return t.format === 'league' ? `Liga · ${m.md}. Spieltag` : `Gruppe ${m.group} · ${m.md}. Spieltag`;
   return roundName(t, m.round);
 }
 
@@ -81,7 +83,11 @@ export function suggestGroups(n) {
 }
 export function groupSizes(n, G) { return Array.from({ length: G }, (_, i) => Math.floor(n / G) + (i < n % G ? 1 : 0)); }
 
-export function plan(n, format, { groups, advance, thirdPlace = true } = {}) {
+export function plan(n, format, { groups, advance, thirdPlace = true, double = false } = {}) {
+  if (format === 'league') {
+    const legs = double ? 2 : 1;
+    return { ok: n >= 3, Q: 0, stage: binom2(n) * legs, ko: 0, minGames: (n - 1) * legs, byes: 0, legs };
+  }
   if (format === 'groups') {
     const sizes = groupSizes(n, groups), Q = groups * advance;
     const stage = sizes.reduce((a, s) => a + binom2(s), 0);
@@ -127,7 +133,7 @@ function buildKO(seeds, wantThird) {
   return { matches, rounds: R, size, thirdPlace: tp };
 }
 
-export function createTournament({ name, players, thirdPlace = true, format = 'ko', groups = 2, advance = 2 }) {
+export function createTournament({ name, players, thirdPlace = true, format = 'ko', groups = 2, advance = 2, double = false }) {
   const t = { id: newId(), name, createdAt: Date.now(), finishedAt: null, status: 'running', players: [...players],
     format, wantThird: !!thirdPlace, thirdPlace: false, matches: [], rounds: 0, size: 0, placements: {}, winner: null, koPlayers: null };
   if (format === 'ko') Object.assign(t, buildKO(players, thirdPlace));
@@ -141,12 +147,28 @@ export function createTournament({ name, players, thirdPlace = true, format = 'k
       }));
       return { name: nm, players: ps, matches };
     });
+  } else if (format === 'league') {
+    t.advance = 0; t.double = !!double;
+    const rr = roundRobin(players), legs = double ? [rr, rr.map(r => r.map(([x, y]) => [y, x]))] : [rr], matches = [];
+    let k = 0;
+    legs.forEach((L, li) => L.forEach((pairs, r) => pairs.forEach(([x, y]) => {
+      const m = blank(`gL${k}`, 'g', k++); m.group = 'L'; m.md = li * rr.length + r + 1; m.p1 = x; m.p2 = y; matches.push(m);
+    })));
+    t.groups = [{ name: 'L', players: [...players], matches }];
   } else if (format === 'll') {
     t.r1 = [];
     for (let i = 0; i + 1 < players.length; i += 2) { const m = blank(`q${i / 2}`, 'q', i / 2); m.p1 = players[i]; m.p2 = players[i + 1]; t.r1.push(m); }
   }
   sync(t);
   return t;
+}
+
+// Einzelspiel (Freundschaftsspiel) – zählt für die Spielerstatistik, nicht als Turnier
+export function createSingle(p1, p2, date) {
+  const m = blank('s0', 's', 0); m.p1 = p1; m.p2 = p2;
+  const ts = date ? new Date(date + 'T18:00').getTime() : Date.now();
+  return { id: newId(), name: 'Einzelspiel', format: 'single', createdAt: ts, finishedAt: null, status: 'running', players: [p1, p2],
+    r1: [m], matches: [], rounds: 0, size: 0, placements: {}, winner: null, playedDate: ts };
 }
 
 // ---------------------------------------------------------------- Tabellen & Qualifikanten
@@ -199,7 +221,7 @@ export function qualifiers(t) {
 // Bringt K.-o.-Phase in Einklang mit der Vorrunde. Rückgabe: Anzahl zurückgesetzter Spiele.
 export function sync(t) {
   let resets = 0;
-  if (t.format !== 'ko') {
+  if (t.format === 'groups' || t.format === 'll') {
     const q = qualifiers(t);
     const played = () => t.matches.filter(m => m.winner && !m.bye).length;
     if (!q) {
@@ -273,6 +295,17 @@ export function computePlacements(t) {
 }
 
 export function finalize(t) {
+  if (t.format === 'single') {
+    const done = isPlayed(t.r1[0]); t.placements = {}; t.winner = null;
+    t.status = done ? 'finished' : 'running'; t.finishedAt = done ? (t.finishedAt || Date.now()) : null; return;
+  }
+  if (t.format === 'league') {
+    const tb = groupTable(t.groups[0]), done = stageDone(t);
+    t.placements = done ? Object.fromEntries(tb.map((r, i) => [r.id, i + 1])) : {};
+    if (done) { t.status = 'finished'; t.winner = tb[0].id; if (!t.finishedAt) t.finishedAt = Date.now(); }
+    else { t.status = 'running'; t.winner = null; t.finishedAt = null; }
+    return;
+  }
   const f = t.rounds ? getMatch(t, t.rounds - 1, 0) : null, p3 = t.matches.find(m => m.round === 'p3');
   const done = !!f?.winner && (!p3 || p3.na || !!p3.winner);
   t.placements = computePlacements(t);
@@ -285,7 +318,7 @@ export function setResult(t, mid, { s1, s2, pen1, pen2 }) {
   const m = findMatch(t, mid);
   if (!isPlayable(m)) throw new Error('Die Paarung steht noch nicht fest.');
   const draw = s1 === s2;
-  if (m.round === 'g') {
+  if (m.round === 'g' || m.round === 's') {
     m.winner = draw ? null : (s1 > s2 ? m.p1 : m.p2);
     m.pen1 = m.pen2 = null;
   } else {

@@ -46,7 +46,9 @@ dann sieht die Seite aus wie eine App.
 | Turnierbaum, Spiele, Statistiken ansehen | ✅ | ✅ |
 | Eigenen Namen, Geburtsdatum, Profilbild ändern | ✅ | ✅ |
 | Turnier starten, Ergebnisse/Termine/Notizen eintragen | ❌ | ✅ |
-| Turniere umbenennen/löschen, Ergebnisse korrigieren | ❌ | ✅ |
+| Turniere bearbeiten (Name, Datum, Platzierungen) und löschen, Ergebnisse korrigieren | ❌ | ✅ |
+| Spiele löschen, Einzelspiele (Freundschaftsspiele) eintragen | ❌ | ✅ |
+| Statistik jedes Spielers bearbeiten (Titel, Siege, Tore …) | ❌ | ✅ |
 | Profile anderer Spieler bearbeiten/löschen, Gastspieler anlegen | ❌ | ✅ |
 | Vergangene Turniere nachtragen, Admin-Rechte vergeben | ❌ | ✅ |
 
@@ -57,9 +59,16 @@ Beim Starten wählt der Admin eine von drei Formen (unter **Turniere → Turnier
 |---|---|---|
 | 🏟️ **Gruppen + K.-o.** | Gruppen (oder eine Liga), jeder gegen jeden, Sieg 3 / Remis 1 Punkt. Die Besten jeder Gruppe kommen in den K.-o.-Baum, Gruppensieger spielen gegen Zweite einer anderen Gruppe. | **Nie** |
 | 🍀 **Lucky Loser** | Runde 1 spielen alle. Sieger + knappste Verlierer (geringste Tordifferenz) füllen den Baum auf. Nur bei gerader Spielerzahl. | **Nie** |
-| ⚔️ **K.-o. mit Quali** | Klassischer Baum. Geht die Zahl nicht auf (2, 4, 8, 16 …), spielen einige zuerst eine Quali-Runde, die anderen sind direkt eine Runde weiter. | ja |
+| 📊 **Liga** | Jeder gegen jeden in einer Tabelle, wahlweise mit Hin- und Rückspiel. Tabellenerster = Champion. | **Nie** |
+| 🌳 **Turnierbaum (K.-o.)** | Klassischer Baum. Geht die Zahl nicht auf (2, 4, 8, 16 …), spielen einige zuerst eine Quali-Runde, die anderen sind direkt eine Runde weiter. | ja |
 
 Der K.-o.-Baum füllt sich bei Gruppen/Lucky Loser automatisch, sobald die Vorrunde komplett gespielt ist.
+
+## Admin-Werkzeuge
+- **Turniere:** Unter „Turniere“ stehen oben der große Button **＋ Neues Turnier** (dort sind auch Turnierform-Auswahl und Vorschau), darunter laufende und vergangene Turniere mit den Top 3. Im Turnier unten: **✏️ Bearbeiten** (Name, Datum; bei nachgetragenen auch Platzierungen) und **🗑️ Turnier löschen**.
+- **Spiele löschen:** Auf ein Spiel tippen → **🗑️ Spiel löschen**. Bei Turnierspielen wird das Ergebnis entfernt (die Paarung bleibt offen), Einzelspiele werden komplett gelöscht.
+- **Einzelspiel:** Unter „Spiele“ → **＋ Einzelspiel eintragen** – zählt für Spiele/Siege/Tore und den direkten Vergleich, nicht als Turnier.
+- **Statistik bearbeiten:** Spielerprofil → **📊 Statistik bearbeiten**. Du trägst die Gesamtwerte ein; gespeichert wird nur die Korrektur, neue Turniere zählen weiter automatisch dazu. „Auf automatisch zurücksetzen“ entfernt die Korrektur.
 
 ## Vergangene Turniere nachtragen
 **Turniere → + Neu → „Vergangenes nachtragen“**: Name, Datum, Teilnehmer und Platzierungen (mindestens den Sieger) eintragen.

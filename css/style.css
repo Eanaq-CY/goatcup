@@ -366,3 +366,15 @@ details.gm .list { padding: 0 8px 8px; }
 .hero-year::before, .hero-year::after { content: ""; flex: 1; height: 2px; background: linear-gradient(90deg, transparent, var(--gold)); }
 .hero-year::after { background: linear-gradient(90deg, var(--gold), transparent); }
 h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
+
+/* ---------- Neu-Button, Top 3, Statistik-Editor */
+.new-btn { padding: 18px; font: 800 21px 'Saira Condensed', sans-serif; letter-spacing: .04em; text-transform: uppercase; border-radius: 16px; margin: 6px 0 18px; }
+.top3 { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.t3 { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.t3-m { width: 20px; text-align: center; }
+.t3-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t3.p1 .t3-n { font-weight: 700; color: var(--gold); }
+.stat-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.stat-edit .field span { display: flex; justify-content: space-between; gap: 4px; }
+.stat-edit .field small { color: var(--muted); font-weight: 400; }
+.stat-edit input { text-align: center; font-weight: 700; }
