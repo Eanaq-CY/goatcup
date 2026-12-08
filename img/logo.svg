@@ -1,9 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset=".55" stop-color="#f5b82e"/><stop offset="1" stop-color="#c7820c"/></linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="16" fill="#111827"/>
-  <path d="M14 22l9 7 9-15 9 15 9-7-4 20H18z" fill="url(#g)" stroke="#7a5200" stroke-width="1.5" stroke-linejoin="round"/>
-  <rect x="18" y="45" width="28" height="6" rx="2" fill="url(#g)"/>
-  <circle cx="32" cy="12" r="3" fill="#ffe680"/>
+  <rect width="64" height="64" rx="14" fill="#000"/>
+  <path d="M44 -4 L60 -4 L36 68 L20 68 Z" fill="#07f468" opacity=".18"/>
+  <path d="M14 22l9 7 9-15 9 15 9-7-4 20H18z" fill="#07f468" stroke="#04a347" stroke-width="1.5" stroke-linejoin="round"/>
+  <rect x="18" y="45" width="28" height="6" rx="2" fill="#e7e7e3"/>
+  <circle cx="32" cy="12" r="3" fill="#e7e7e3"/>
 </svg>
