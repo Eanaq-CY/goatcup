@@ -127,40 +127,110 @@ function ranking() {
     .sort((a, b) => b.s.titles - a.s.titles || b.s.second - a.s.second || b.s.third - a.s.third || b.s.won - a.s.won || a.s.lost - b.s.lost || dname(a.u).localeCompare(dname(b.u)));
 }
 
-// ================================================================ Spielerkarten (Gold / Hero / Icon)
+// ================================================================ Spielerkarten (Goatcup-Kartensystem)
+// Rangfolge: höchste erfüllte Bedingung = Karte, alle weiteren = Abzeichen auf der Karte
+const CARD_TYPES = {
+  icon:     { name: 'Icon',            tag: '',               emoji: '👑', desc: 'Amtierender GOAT – Sieger des letzten Turniers', count: '1×' },
+  hero:     { name: 'Hero',            tag: 'HERO',           emoji: '⚔️', desc: 'Vorgänger-GOAT – der Turniersieger vor dem amtierenden GOAT', count: '1×' },
+  boot:     { name: 'Goldener Schuh',  tag: 'GOLDENER SCHUH', emoji: '👟', desc: 'Meiste Tore insgesamt', count: 'max. 1×' },
+  shame:    { name: 'Pechvogel',       tag: 'PECHVOGEL',      emoji: '🤡', desc: 'Meiste Niederlagen insgesamt', count: 'max. 1×' },
+  bday:     { name: 'Geburtstag',      tag: 'GEBURTSTAG',     emoji: '🎂', desc: 'Hat heute Geburtstag – nur für einen Tag', count: 'beliebig' },
+  fire:     { name: 'On Fire',         tag: 'ON FIRE',        emoji: '🔥', desc: '3 oder mehr Siege in Folge – gibt +3 auf die Wertung', count: 'beliebig' },
+  finalist: { name: 'Finalist',        tag: 'FINALIST',       emoji: '🥈', desc: 'Zweiter des letzten Turniers (Finale verloren)', count: '1×' },
+  gold:     { name: 'Gold',            tag: '',               emoji: '🥇', desc: 'Alle anderen Spieler', count: '' },
+};
+const CARD_ORDER = ['icon', 'hero', 'boot', 'shame', 'bday', 'fire', 'finalist'];
+let CARDS = {};
+
+function winStreak(id) {
+  const ms = [...rawStat(id).matches].sort((a, b) => (b.m.playedAt || 0) - (a.m.playedAt || 0));
+  let n = 0; for (const x of ms) { if (x.m.winner === id) n++; else break; }
+  return n;
+}
+function computeCards() {
+  const ids = Object.values(S.users).filter(u => !u.deleted).map(u => u.id);
+  const st = Object.fromEntries(ids.map(id => [id, statOf(id)]));
+  const leader = (key, tie) => {
+    const max = Math.max(0, ...ids.map(id => st[id][key]));
+    return max ? ids.filter(id => st[id][key] === max).sort(tie)[0] : null;
+  };
+  const scorer = leader('gf', (a, b) => st[a].played - st[b].played);          // gleich viele Tore → weniger Spiele gewinnt
+  const shame = leader('lost', (a, b) => st[a].won - st[b].won);               // gleich viele Niederlagen → weniger Siege
+  const last = S.tournaments.filter(t => isCup(t) && t.status === 'finished').sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0))[0];
+  const finalist = last ? Object.keys(last.placements || {}).find(id => last.placements[id] === 2) : null;
+  const icon = championId(), hero = heroId(), out = {};
+  for (const id of ids) {
+    const streak = winStreak(id), u = S.users[id];
+    const has = { icon: id === icon, hero: id === hero, boot: id === scorer, shame: id === shame,
+      bday: isBirthday(u.birthdate), fire: streak >= 3, finalist: id === finalist };
+    const all = CARD_ORDER.filter(k => has[k]);
+    out[id] = { type: all[0] || 'gold', badges: all.slice(1), streak };
+  }
+  return out;
+}
+
 function cardInfo(id) {
-  const s = statOf(id), champ = id === championId();
-  const tier = champ ? 'icon' : id === heroId() ? 'hero' : 'gold';
+  const s = statOf(id), c = CARDS[id] || { type: 'gold', badges: [], streak: 0 };
+  const tier = c.type;
   const rate = s.played ? Math.min(1, s.won / s.played) : 0;
   let ovr = Math.round(58 + rate * 22 + Math.min(s.played, 40) * 0.3 + s.titles * 4 + s.second * 2 + s.third);
+  if (tier === 'fire' || c.badges.includes('fire')) ovr += 3;
   if (tier === 'hero') ovr = Math.max(ovr, 84);
   if (tier === 'icon') ovr = Math.max(ovr, 90);
   ovr = Math.min(99, ovr);
   const gpg = s.played ? s.gf / s.played : 0;
   const pos = !s.played ? 'NEU' : gpg >= 2.5 ? 'ST' : gpg >= 1.8 ? 'ZOM' : gpg >= 1.2 ? 'ZM' : gpg >= 0.7 ? 'ZDM' : 'IV';
-  return { s, tier, ovr, pos, rate: Math.round(rate * 100) };
+  return { s, tier, ovr, pos, rate: Math.round(rate * 100), badges: c.badges, streak: c.streak };
 }
-const TIER_TAG = { gold: '', hero: 'HERO', icon: 'GOAT' };
+const STARS = { icon: '★★★', hero: '★★', boot: '★★', shame: '☆', bday: '★', fire: '★★', finalist: '★', gold: '★' };
+const WATERMARK = { boot: '👟', shame: '🤡', bday: '🎉', fire: '🔥' };
 function playerCard(u, { link = true, big = false } = {}) {
-  const { s, tier, ovr, pos, rate } = cardInfo(u.id);
+  const { s, tier, ovr, pos, rate, badges, streak } = cardInfo(u.id);
+  const T = CARD_TYPES[tier];
+  const tagTxt = tier === 'fire' ? `ON FIRE · ${streak}` : T.tag;
   const nm = dname(u);
   const photo = u.photo ? `<img src="${esc(u.photo)}" alt="" loading="lazy">` : `<span class="fut-ini">${esc(initials(nm))}</span>`;
   const st = [[s.titles, 'GOAT'], [s.won, 'SIE'], [s.gf, 'TOR'], [s.tournaments, 'TUR'], [s.played, 'SPI'], [rate, 'QUO']];
   const stat = ([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`;
   const tag = link ? 'a' : 'div';
-  return `<${tag} class="fut fut-${tier}${big ? ' fut-big' : ''}"${link ? ` href="#/spieler/${u.id}"` : ''} title="${esc(nm)} – ${tier === 'icon' ? 'Amtierender GOAT' : tier === 'hero' ? 'Vorgänger-GOAT' : 'Spieler'}">
+  return `<${tag} class="fut fut-${tier}${big ? ' fut-big' : ''}"${link ? ` href="#/spieler/${u.id}"` : ''} data-uid="${u.id}" title="${esc(nm)} – ${T.name}${badges.length ? ' + ' + badges.map(b => CARD_TYPES[b].name).join(', ') : ''}">
     <div class="fut-frame"><div class="fut-in">
-      <div class="fut-bg"></div><div class="fut-rays"></div>${tier === 'gold' ? '' : '<div class="fut-sparks"></div>'}
-      ${tier === 'icon' ? `<div class="fut-crown">${CROWN}</div>` : TIER_TAG[tier] ? `<div class="fut-tag">${TIER_TAG[tier]}</div>` : ''}
+      <div class="fut-bg"></div><div class="fut-rays"></div>${WATERMARK[tier] ? `<div class="fut-wm">${WATERMARK[tier]}</div>` : ''}${tier === 'fire' ? '<div class="fut-flames"></div>' : ''}${['gold', 'finalist', 'shame'].includes(tier) ? '' : '<div class="fut-sparks"></div>'}
+      ${tier === 'icon' ? `<div class="fut-crown">${CROWN}</div>` : tagTxt ? `<div class="fut-tag">${tagTxt}</div>` : ''}
       <div class="fut-photo">${photo}</div>
       <div class="fut-l"><b class="fut-ovr">${ovr}</b><span class="fut-pos">${pos}</span><i class="fut-sep"></i>
         <span class="fut-tr">${s.titles ? '🏆' : '⚽'}<small>${s.titles || ''}</small></span><img class="fut-club" src="img/logo.svg" alt=""></div>
       <div class="fut-name">${esc(nm)}${isBirthday(u.birthdate) ? ' 🎂' : ''}</div>
       <div class="fut-stats"><div class="fut-col">${st.slice(0, 3).map(stat).join('')}</div><i></i><div class="fut-col">${st.slice(3).map(stat).join('')}</div></div>
-      <div class="fut-stars">${tier === 'icon' ? '★★★' : tier === 'hero' ? '★★' : '★'}</div>
+      ${badges.length ? `<div class="fut-badges">${badges.map(b => `<span title="${CARD_TYPES[b].name}">${CARD_TYPES[b].emoji}</span>`).join('')}</div>` : ''}
+      <div class="fut-stars">${STARS[tier]}</div>
       <div class="fut-holo"></div><div class="fut-shine"></div>
     </div></div></${tag}>`;
 }
+function cardLegendHTML() {
+  return `<details class="card-legend"><summary>🃏 Kartentypen erklärt</summary>
+    <p class="hint">Jeder hat genau eine Karte – die seltenste, die er gerade verdient. Weitere Titel erscheinen als kleine Abzeichen auf der Karte.</p>
+    <div class="cl-list">${[...CARD_ORDER, 'gold'].map((k, i) => { const T = CARD_TYPES[k]; return `<div class="cl-row">
+      <span class="cl-sw fut-${k}"><i>${T.emoji}</i></span><div><b>${i + 1}. ${T.name}</b>${T.count ? `<small>${T.count}</small>` : ''}<span>${T.desc}</span></div></div>`; }).join('')}</div></details>`;
+}
+
+// Pack-Opening: neue Spezialkarte für den eingeloggten Spieler
+function checkNewCard(id) {
+  if (!S.me || S.me.uid !== id || !S.users[id]) return;
+  const KEY = 'goatcup-seen-card', type = CARDS[id]?.type || 'gold';
+  let seen = {}; try { seen = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+  if (seen[id] === type) return;
+  seen[id] = type; try { localStorage.setItem(KEY, JSON.stringify(seen)); } catch {}
+  if (type === 'gold') return;
+  const T = CARD_TYPES[type], el = document.createElement('div');
+  el.className = 'pack';
+  el.innerHTML = `<div class="pack-flash"></div><div class="pack-rays"></div>
+    <div class="pack-card">${playerCard(S.users[id], { link: false, big: true })}</div>
+    <div class="pack-txt"><small>Neue Karte</small><b>${T.emoji} ${T.name}</b><span>${T.desc}</span><em>Tippen zum Schließen</em></div>`;
+  el.onclick = () => { el.classList.add('out'); setTimeout(() => el.remove(), 350); };
+  document.body.appendChild(el);
+}
+
 // 3D-Neigung beim Hovern / Wischen
 function tiltCard(e) {
   const c = e.target.closest?.('.fut'); if (!c) return;
@@ -497,7 +567,7 @@ function pageSpieler() {
   const rk = ranking();
   let h = `<div class="page-head"><h1>Spieler</h1>${isAdmin() ? '<button class="btn sm" id="add-guest">+ Spieler</button>' : ''}</div>`;
   if (rk.length) h += section('Hall of Fame', hallOfFameHTML());
-  h += rk.length ? `<p class="hint fut-legend"><span class="lg-gold">Gold</span> Spieler · <span class="lg-hero">Hero</span> Vorgänger-GOAT · <span class="lg-icon">Icon</span> amtierender GOAT</p>
+  h += rk.length ? `${cardLegendHTML()}
     <div class="futgrid">${rk.map(({ u }) => playerCard(u)).join('')}</div>`
     : empty('Noch keine Spieler. Registriert euch unter „Profil“!');
   return { html: h, mount() {
@@ -539,6 +609,7 @@ function pageSpielerDetail(id) {
     ${u.username ? '' : '<p class="hint">Gastspieler haben kein Konto und können daher kein Admin werden.</p>'}`);
   return { html: h, mount() {
     const e = document.getElementById('edit-p'); if (e) e.onclick = () => openProfileEditor(u);
+    setTimeout(() => checkNewCard(id), 400);
     const sp = document.getElementById('stat-p'); if (sp) sp.onclick = () => openStatsEditor(u);
     const ad = document.getElementById('adm-p');
     if (ad) ad.onclick = async () => {
@@ -599,6 +670,7 @@ function pageProfil() {
     ${DEMO ? `<div class="card demo-box"><b>🧪 Demo-Modus</b><div class="btn-row"><button class="btn ghost sm" id="seed">Beispieldaten laden</button><button class="btn ghost sm" id="wipe">Alles löschen</button></div></div>` : ''}`;
   return { html: h, mount() {
     document.getElementById('pf-edit').onclick = () => openProfileEditor(u);
+    setTimeout(() => checkNewCard(u.id), 400);
     document.getElementById('logout').onclick = () => run(() => db.logout(), 'Abgemeldet');
     mountDemo();
   } };
@@ -983,6 +1055,7 @@ function render(force = true) {
   renderChrome();
   if (!S.ready) { app.innerHTML = '<div class="loading"><div class="spinner"></div></div>'; return; }
   ST = computeStats();
+  CARDS = computeCards();
   const [p = '', arg] = location.hash.replace(/^#\/?/, '').split('/');
   let fn = routes[p] ?? pageHome;
   if (p === 'spieler') fn = arg ? pageSpielerDetail : pageSpieler;

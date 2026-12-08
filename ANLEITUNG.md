@@ -70,6 +70,22 @@ Der K.-o.-Baum füllt sich bei Gruppen/Lucky Loser automatisch, sobald die Vorru
 - **Einzelspiel:** Unter „Spiele“ → **＋ Einzelspiel eintragen** – zählt für Spiele/Siege/Tore und den direkten Vergleich, nicht als Turnier.
 - **Statistik bearbeiten:** Spielerprofil → **📊 Statistik bearbeiten**. Du trägst die Gesamtwerte ein; gespeichert wird nur die Korrektur, neue Turniere zählen weiter automatisch dazu. „Auf automatisch zurücksetzen“ entfernt die Korrektur.
 
+## Spielerkarten
+Jeder Spieler hat genau eine Karte – die seltenste, die er gerade verdient. Weitere Titel erscheinen als kleine Abzeichen auf der Karte.
+
+| Rang | Karte | Wer | Anzahl |
+|---|---|---|---|
+| 1 | 👑 Icon | amtierender GOAT | 1 |
+| 2 | ⚔️ Hero | Vorgänger-GOAT (Sieger vor dem amtierenden GOAT) | 1 |
+| 3 | 👟 Goldener Schuh | meiste Tore insgesamt | max. 1 |
+| 4 | 🤡 Pechvogel | meiste Niederlagen insgesamt | max. 1 |
+| 5 | 🎂 Geburtstag | hat heute Geburtstag | beliebig |
+| 6 | 🔥 On Fire | 3+ Siege in Folge (+3 Wertung) | beliebig |
+| 7 | 🥈 Finalist | Zweiter des letzten Turniers | 1 |
+| 8 | 🥇 Gold | alle anderen | – |
+
+Bekommt man eine neue Spezialkarte, startet beim nächsten Öffnen des eigenen Profils eine kurze Pack-Opening-Animation.
+
 ## Vergangene Turniere nachtragen
 **Turniere → + Neu → „Vergangenes nachtragen“**: Name, Datum, Teilnehmer und Platzierungen (mindestens den Sieger) eintragen.
 Zählt sofort für Titel, Statistiken und die Krone. Später über „Bearbeiten“ auf der Turnierseite änderbar.

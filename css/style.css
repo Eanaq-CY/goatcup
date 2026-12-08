@@ -394,7 +394,7 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
   --fr: linear-gradient(140deg, #fff6c4 0%, #d8b24a 28%, #8a6513 52%, #f3d677 74%, #a77c1c 100%);
   --glow: rgba(242, 205, 92, .45); --ray: rgba(255, 255, 255, .22);
   display: block; position: relative; aspect-ratio: .72; container-type: inline-size; color: var(--tx);
-  transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(var(--sc, 1));
+  transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) rotate(var(--rot, 0deg)) scale(var(--sc, 1));
   transition: transform .5s cubic-bezier(.2, .8, .2, 1), filter .35s;
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .55));
   animation: futin .6s cubic-bezier(.2, .8, .2, 1) backwards; -webkit-tap-highlight-color: transparent; user-select: none;
@@ -441,8 +441,18 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .fut-col b { min-width: 8.5cqw; text-align: right; font-weight: 800; color: var(--num, var(--tx)); }
 .fut-col span { min-width: 12cqw; font-weight: 500; opacity: .85; }
 .fut-stars { left: 0; right: 0; top: 88%; text-align: center; font-size: 5.4cqw; line-height: 1; letter-spacing: .6cqw; color: var(--ln); opacity: .85; }
-.fut-tag { left: 50%; top: .8%; transform: translateX(-50%); font: 800 3.6cqw/1 'Saira Condensed', sans-serif;
-  letter-spacing: .22em; padding: 1.2cqw 2.6cqw .9cqw 3.2cqw; color: #1a0d05; background: var(--fr); border-radius: 0 0 2cqw 2cqw; }
+.fut-tag { left: 50%; top: 3.2%; transform: translateX(-50%); font: 800 4.4cqw/1 'Saira Condensed', sans-serif; white-space: nowrap;
+  letter-spacing: .12em; padding: 1.2cqw 2.6cqw 1cqw 2.8cqw; color: var(--tagc, #1a0d05); background: var(--tagbg, var(--fr)); border-radius: 0 0 2cqw 2cqw;
+  box-shadow: 0 .5cqw 1.5cqw rgba(0, 0, 0, .3); z-index: 3; }
+.fut-badges { right: 5%; top: 10%; display: flex; flex-direction: column; gap: 1.4cqw; z-index: 3; }
+.fut-badges span { width: 9cqw; height: 9cqw; border-radius: 50%; display: grid; place-items: center; font-size: 5cqw; line-height: 1;
+  background: rgba(0, 0, 0, .55); border: .5cqw solid var(--ln); box-shadow: 0 .4cqw 1.2cqw rgba(0, 0, 0, .4); }
+.fut-wm { left: -6%; top: 22%; font-size: 52cqw; line-height: 1; opacity: var(--wmo, .1); filter: grayscale(1) brightness(var(--wmb, 2)); transform: rotate(-14deg); pointer-events: none; }
+.fut-flames { left: -10%; right: -10%; bottom: -6%; height: 62%; pointer-events: none; mix-blend-mode: screen; opacity: .85;
+  background: radial-gradient(ellipse 18% 60% at 15% 100%, #ffb21a, transparent 70%), radial-gradient(ellipse 16% 75% at 38% 100%, #ff5a00, transparent 70%),
+    radial-gradient(ellipse 20% 55% at 62% 100%, #ffcf3a, transparent 70%), radial-gradient(ellipse 17% 70% at 86% 100%, #ff3d00, transparent 70%);
+  filter: blur(1.2cqw); animation: flames 1.6s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes flames { 0% { transform: scaleY(.85) translateX(-1cqw); opacity: .7; } 50% { transform: scaleY(1.08) translateX(1cqw); opacity: .95; } 100% { transform: scaleY(.95) translateX(0); opacity: .8; } }
 .fut-crown { left: 50%; top: .2%; transform: translateX(-50%); width: 12cqw; animation: crownbob 3s ease-in-out infinite; }
 @keyframes crownbob { 50% { transform: translateX(-50%) translateY(-.6cqw); } }
 .fut-crown .crown { position: static; width: 100%; height: auto; transform: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
@@ -545,3 +555,92 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 /* ---------- Logo im Hero */
 .hero-logo { width: 96px; height: 96px; display: block; margin: 0 auto 12px; filter: drop-shadow(0 0 22px rgba(7, 244, 104, .35)); animation: logoin .7s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes logoin { from { opacity: 0; transform: translateY(-10px) scale(.85) rotate(-6deg); } }
+
+/* ---------- Goldener Schuh – meiste Tore */
+.fut-boot { --tx: #f3d27a; --ln: #c9a43c; --ovr: #ffd86b; --num: #ffe7a6; --glow: rgba(255, 210, 90, .55); --sd: 1.2s;
+  --ray: rgba(255, 205, 90, .12); --spark: rgba(255, 220, 120, .9); --wmo: .09; --wmb: 1.6;
+  --ovrsh: 0 0 2.5cqw rgba(255, 200, 80, .5);
+  --fr: conic-gradient(from var(--ang), #6b4c0e, #ffe28a, #b8862a, #2a1d05, #f3d677, #6b4c0e);
+  --tagbg: linear-gradient(90deg, #b8862a, #ffe28a, #b8862a);
+  --bgc: radial-gradient(ellipse at 70% 20%, #33302a 0%, #151412 55%, #050505 100%);
+  --deco: repeating-linear-gradient(135deg, transparent 0 7%, rgba(255, 210, 100, .07) 7% 7.6%); }
+.fut-boot .fut-frame { animation: futring 5s linear infinite; }
+
+/* ---------- Pechvogel – meiste Niederlagen (leicht kaputt) */
+.fut-shame { --tx: #e6def2; --ln: #9d93ad; --num: #fff; --glow: rgba(170, 140, 210, .4); --rot: -2deg; --sd: 3s;
+  --ray: rgba(255, 255, 255, .05); --wmo: .12; --wmb: 1.4;
+  --fr: linear-gradient(140deg, #9a94a5 0%, #5d5867 35%, #b9b3c4 55%, #4a4552 80%, #7c7687 100%);
+  --tagbg: #2c2833; --tagc: #d9cfe8;
+  --bgc: linear-gradient(160deg, #5f586b 0%, #3a3443 50%, #1c1922 100%);
+  --deco: linear-gradient(62deg, transparent 47.6%, rgba(0, 0, 0, .55) 48%, rgba(255, 255, 255, .25) 48.3%, transparent 48.7%),
+          linear-gradient(118deg, transparent 63%, rgba(0, 0, 0, .5) 63.3%, rgba(255, 255, 255, .2) 63.6%, transparent 64%),
+          linear-gradient(20deg, transparent 30%, rgba(0, 0, 0, .45) 30.3%, transparent 30.7%);
+  --pf: grayscale(.6) contrast(.95); }
+.fut-shame:hover, .fut-shame.tilt { --rot: 0deg; }
+
+/* ---------- Geburtstag */
+.fut-bday { --tx: #fff; --ln: #ffe3f3; --ovr: #fff; --num: #fff; --glow: rgba(255, 120, 200, .6); --sd: 1s;
+  --ray: rgba(255, 255, 255, .15); --spark: rgba(255, 255, 255, .95); --wmo: .14; --wmb: 1;
+  --ovrsh: 0 .4cqw 1.6cqw rgba(120, 0, 90, .5); --namesh: 0 .3cqw 1.2cqw rgba(120, 0, 90, .5);
+  --fr: conic-gradient(from var(--ang), #ff4fa3, #ffd23f, #3ee6c1, #4f8bff, #b45cff, #ff4fa3);
+  --tagbg: linear-gradient(90deg, #ff4fa3, #ffd23f, #3ee6c1); --tagc: #3a0030;
+  --bgc: linear-gradient(150deg, #ff5fa2 0%, #b65cf2 50%, #4f7dff 100%);
+  --deco: radial-gradient(circle at 12% 20%, #ffd23f 0 1.1%, transparent 1.3%), radial-gradient(circle at 85% 30%, #3ee6c1 0 1%, transparent 1.2%),
+          radial-gradient(circle at 25% 75%, #fff 0 .8%, transparent 1%), radial-gradient(circle at 70% 85%, #ffd23f 0 1%, transparent 1.2%),
+          radial-gradient(circle at 45% 12%, #3ee6c1 0 .9%, transparent 1.1%), radial-gradient(circle at 90% 65%, #fff 0 .9%, transparent 1.1%); }
+.fut-bday .fut-frame { animation: futring 3s linear infinite; }
+
+/* ---------- On Fire – Siegesserie */
+.fut-fire { --tx: #fff1e0; --ln: #ff9a3c; --ovr: #ffd24a; --num: #fff; --glow: rgba(255, 90, 20, .75); --sd: .8s;
+  --ray: rgba(255, 120, 40, .14); --spark: rgba(255, 190, 80, 1); --wmo: .1; --wmb: 1;
+  --ovrsh: 0 0 3cqw rgba(255, 120, 0, .9); --namesh: 0 0 2.5cqw rgba(255, 90, 0, .8);
+  --fr: conic-gradient(from var(--ang), #ff2a00, #ffb000, #7a0a00, #ff6a00, #ffe066, #ff2a00);
+  --tagbg: linear-gradient(90deg, #ff3d00, #ffb000); --tagc: #2a0500;
+  --bgc: radial-gradient(ellipse at 50% 110%, #ff6a00 0%, #b3120e 32%, #3a0505 66%, #120202 100%); }
+.fut-fire .fut-frame { animation: futring 2.2s linear infinite; }
+.fut-fire .fut-in::after { background: linear-gradient(100deg, transparent, rgba(255, 210, 120, .5), transparent); }
+
+/* ---------- Finalist */
+.fut-finalist { --tx: #1f2b3a; --ln: #5f7389; --num: #142030; --glow: rgba(170, 200, 230, .5); --sd: 2s;
+  --ray: rgba(255, 255, 255, .3); --ovrsh: 0 .3cqw 0 rgba(255, 255, 255, .6);
+  --fr: linear-gradient(140deg, #ffffff 0%, #aebccb 28%, #5e6f82 52%, #e6edf4 74%, #7f90a3 100%);
+  --tagbg: linear-gradient(90deg, #8a9bb0, #e6edf4, #8a9bb0); --tagc: #142030;
+  --bgc: linear-gradient(165deg, #f3f7fb 0%, #cdd8e3 45%, #9aabbe 100%);
+  --deco: repeating-linear-gradient(118deg, transparent 0 22%, rgba(255, 255, 255, .3) 22% 24%, transparent 24% 40%); }
+
+/* ---------- Kartenlegende */
+.card-legend { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 14px; margin-bottom: 14px; }
+.card-legend summary { cursor: pointer; font: 700 15px 'Saira Condensed', sans-serif; padding: 10px 0; list-style: none; display: flex; justify-content: space-between; }
+.card-legend summary::after { content: '▾'; color: var(--muted); transition: transform .2s; }
+.card-legend[open] summary::after { transform: rotate(180deg); }
+.cl-list { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 14px; }
+.cl-row { display: flex; gap: 12px; align-items: center; }
+.cl-sw { flex: none; width: 34px; height: 46px; border-radius: 6px 6px 14px 14px; background: var(--bgc); border: 2px solid var(--ln); display: grid; place-items: center; }
+.cl-sw i { font-style: normal; font-size: 16px; }
+.cl-row b { font: 700 15px 'Saira Condensed', sans-serif; }
+.cl-row small { margin-left: 6px; font-size: 11px; color: var(--gold); }
+.cl-row span:not(.cl-sw) { display: block; font-size: 12.5px; color: var(--muted); }
+
+/* ---------- Pack-Opening */
+.pack { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: radial-gradient(circle at 50% 42%, #1c1c1c, #000 70%); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); cursor: pointer; animation: packbg .4s ease both; overflow: hidden; }
+.pack.out { animation: packout .35s ease forwards; }
+@keyframes packbg { from { opacity: 0; } }
+@keyframes packout { to { opacity: 0; } }
+.pack-flash { position: absolute; left: 50%; top: 42%; width: 40px; height: 40px; border-radius: 50%; translate: -50% -50%;
+  background: radial-gradient(circle, #fff, rgba(255, 230, 150, .7) 30%, transparent 70%); animation: packflash 1.4s ease-out .5s both; }
+@keyframes packflash { 0% { transform: scale(0); opacity: 1; } 40% { opacity: 1; } 100% { transform: scale(40); opacity: 0; } }
+.pack-rays { position: absolute; left: 50%; top: 42%; width: 900px; height: 900px; translate: -50% -50%; pointer-events: none;
+  background: repeating-conic-gradient(rgba(255, 220, 140, .14) 0deg 6deg, transparent 6deg 18deg);
+  -webkit-mask-image: radial-gradient(circle, #000, transparent 60%); mask-image: radial-gradient(circle, #000, transparent 60%);
+  animation: futspin 20s linear infinite, packbg 1s ease .8s both; }
+.pack-card { position: relative; perspective: 900px; }
+.pack-card .fut { animation: packcard 1.5s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes packcard { 0% { opacity: 0; transform: perspective(800px) translateY(60px) scale(.2) rotateY(900deg); filter: brightness(4) blur(6px); }
+  60% { opacity: 1; filter: brightness(1.6) blur(0); } 100% { transform: perspective(800px) scale(1) rotateY(0deg); filter: drop-shadow(0 0 30px var(--glow)); } }
+.pack-txt { position: relative; text-align: center; display: flex; flex-direction: column; gap: 4px; animation: packtxt .6s ease 1.3s both; padding: 0 24px; }
+@keyframes packtxt { from { opacity: 0; transform: translateY(12px); } }
+.pack-txt small { font: 700 12px 'Saira Condensed', sans-serif; letter-spacing: .3em; text-transform: uppercase; color: var(--muted); }
+.pack-txt b { font: 800 30px 'Saira Condensed', sans-serif; color: #fff; }
+.pack-txt span { color: var(--muted); font-size: 14px; }
+.pack-txt em { margin-top: 10px; font-style: normal; font-size: 12px; color: var(--muted); opacity: .6; }
