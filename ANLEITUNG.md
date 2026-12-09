@@ -97,6 +97,13 @@ Die Werte (Startwert, Punkte) stehen in `js/app.js` in der Konstante `ELO` und l
 
 Bekommt man eine neue Spezialkarte, startet beim nächsten Öffnen des eigenen Profils eine kurze Pack-Opening-Animation.
 
+## Le Cup (Interview)
+Eigener Tab **„Le Cup“** unten links neben Profil. Alle können das Interview lesen, bearbeiten kann nur ein Admin:
+**Le Cup → ✏️ Bearbeiten** → Titel, Einleitung, Fragen anlegen (＋ Frage hinzufügen, ↑ ↓ verschieben, 🗑 löschen) und unter jeder Frage bei „Antworten der Spieler“ die Antwort jedes Spielers eintragen → **💾 Speichern**.
+Leere Fragen und leere Antworten werden beim Speichern weggelassen.
+Mit dem Schalter „Auf der Startseite durchlaufen lassen“ erscheinen die Fragen auf der Startseite zwischen GOAT-Karte und Turnier: Die Frage bleibt stehen, die Antworten wischen einzeln durch, danach kommt die nächste Frage.
+Technisch liegt das Interview als Dokument `_lecup` in der Sammlung `tournaments` – dafür müssen die Firestore-Regeln nicht geändert werden.
+
 ## Vergangene Turniere nachtragen
 **Turniere → + Neu → „Vergangenes nachtragen“**: Name, Datum, Teilnehmer und Platzierungen (mindestens den Sieger) eintragen.
 Zählt sofort für Titel, Statistiken und die Krone. Später über „Bearbeiten“ auf der Turnierseite änderbar.

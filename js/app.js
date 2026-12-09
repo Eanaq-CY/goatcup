@@ -2,7 +2,7 @@ import { initDB, db, DEMO, errMsg } from './db.js';
 import * as B from './bracket.js';
 
 // ================================================================ State
-const S = { users: {}, tournaments: [], me: null, ready: false, authReady: false, error: null };
+const S = { users: {}, tournaments: [], lecup: null, me: null, ready: false, authReady: false, error: null };
 let ST = {}; // berechnete Statistiken
 const app = document.getElementById('app');
 const modalEl = document.getElementById('modal');
@@ -557,6 +557,8 @@ function pageHome() {
   if (champ) {
     h += `<section class="goat-spot"><div class="goat-label">Amtierender GOAT</div>${playerCard(champ, { big: true })}</section>`;
   }
+  const tick = lcTickerData();
+  if (tick.length) h += lcTickerHTML();
   if (!cur) {
     h += empty('<div class="big">🏟️</div>Noch kein Turnier gestartet.', isAdmin() ? '<a class="btn" href="#/neu">+ Turnier starten</a>' : '');
   } else {
@@ -577,7 +579,123 @@ function pageHome() {
   const rk = eloRanking().filter(x => x.s.tournaments > 0).slice(0, 5);
   if (rk.length) h += section('Ewige Tabelle', rankTable(rk), '<a class="link" href="#/spieler">Alle →</a>');
   if (isAdmin() && cur) h += `<a class="btn block big-btn new-btn" href="#/neu">＋ Neues Turnier</a>`;
-  return h;
+  return { html: h, mount() { if (tick.length) startTicker(tick); } };
+}
+
+// ================================================================ Le Cup – Interview (Fragen & Antworten)
+const lcUsers = () => Object.values(S.users).filter(u => !u.deleted).sort((a, b) => dname(a).localeCompare(dname(b)));
+const lcAnswers = q => lcUsers().filter(u => (q.answers?.[u.id] || '').trim()).map(u => ({ u, a: q.answers[u.id].trim() }));
+
+// --- Startseite: Frage bleibt stehen, Antworten wischen einzeln durch, dann nächste Frage
+function lcTickerData() {
+  const L = S.lecup;
+  if (!L || L.showHome === false) return [];
+  return (L.questions || []).filter(q => (q.q || '').trim()).map(q => ({ q: q.q.trim(), list: lcAnswers(q) })).filter(x => x.list.length);
+}
+function lcTickerHTML() {
+  return `<section class="lc-tick"><a class="lc-tick-in" href="#/lecup" aria-label="Le Cup – Interview öffnen">
+    <div class="lc-tick-h"><span class="lc-mic">🎙️</span><b>Le Cup</b>${S.lecup.title ? `<small>${esc(S.lecup.title)}</small>` : ''}<i class="lc-dots"></i></div>
+    <div class="lc-q-wrap"><div class="lc-q"></div></div>
+    <div class="lc-a-wrap"></div></a></section>`;
+}
+let lcTimer = null;
+function startTicker(data) {
+  clearTimeout(lcTimer);
+  const root = app.querySelector('.lc-tick'); if (!root) return;
+  const qBox = root.querySelector('.lc-q-wrap'), aBox = root.querySelector('.lc-a-wrap'), dots = root.querySelector('.lc-dots');
+  let qi = 0, ai = -1;
+  const alive = () => document.body.contains(root);
+  const swap = (box, cls, html) => {
+    const old = box.firstElementChild;
+    if (old) { old.classList.add('out'); setTimeout(() => old.remove(), 450); }
+    const el = document.createElement('div'); el.className = cls + ' in'; el.innerHTML = html; box.appendChild(el);
+  };
+  const showQ = () => {
+    swap(qBox, 'lc-q', `<span>F${qi + 1}</span>${esc(data[qi].q)}`);
+    dots.innerHTML = data.map((_, i) => `<em class="${i === qi ? 'on' : ''}"></em>`).join('');
+  };
+  const step = () => {
+    if (!alive()) return;
+    ai++;
+    if (ai >= data[qi].list.length) { qi = (qi + 1) % data.length; ai = 0; showQ(); }
+    const { u, a } = data[qi].list[ai];
+    swap(aBox, 'lc-ans', `${avatar(u, 'sm')}<div><b>${esc(dname(u))}</b><p>${esc(a)}</p></div>`);
+    lcTimer = setTimeout(step, Math.min(9000, Math.max(3200, 2200 + a.length * 45)));
+  };
+  showQ(); step();
+}
+
+// --- Seite „Le Cup“: Ansicht für alle, Editor für Admins
+const LC = { edit: false, draft: null, open: new Set() };
+const lcNewQ = () => ({ id: B.newId(), q: '', answers: {} });
+function pageLeCup() {
+  if (LC.edit && isAdmin()) return lcEditor();
+  LC.edit = false;
+  const L = S.lecup, qs = (L?.questions || []).filter(q => (q.q || '').trim());
+  let h = `<div class="page-head"><h1>🎙️ Le Cup</h1>${isAdmin() ? '<button class="btn sm" id="lc-edit">✏️ Bearbeiten</button>' : ''}</div>`;
+  if (!qs.length) {
+    h += empty('<div class="big">🎙️</div>Noch kein Interview veröffentlicht.', isAdmin() ? '<button class="btn" id="lc-edit2">Interview anlegen</button>' : '');
+  } else {
+    h += `<div class="lc-hero"><div class="lc-hero-k">Das Interview</div><h2>${esc(L.title || 'Le Cup')}</h2>${L.intro ? `<p>${esc(L.intro)}</p>` : ''}
+      <small>${qs.length} ${qs.length === 1 ? 'Frage' : 'Fragen'} · ${new Set(qs.flatMap(q => lcAnswers(q).map(x => x.u.id))).size} Spieler${L.updatedAt ? ` · aktualisiert ${fmtDate(L.updatedAt)}` : ''}</small></div>`;
+    h += qs.map((q, i) => { const list = lcAnswers(q); return `<section class="lc-qcard"><h3><span class="lc-num">F${i + 1}</span>${esc(q.q)}</h3>
+      ${list.length ? `<div class="rank lc-rows">${list.map(({ u, a }) => `<a class="rank-row lc-row" href="#/spieler/${u.id}">${avatar(u, 'sm')}<span class="lc-who">${esc(dname(u))}</span><span class="lc-txt">${esc(a)}</span></a>`).join('')}</div>`
+        : '<p class="hint">Noch keine Antworten.</p>'}</section>`; }).join('');
+  }
+  return { html: h, mount() {
+    const go = () => { LC.edit = true; LC.draft = structuredClone(S.lecup || { title: '', intro: '', showHome: true, questions: [] }); delete LC.draft.kind;
+      if (!LC.draft.questions?.length) LC.draft.questions = [lcNewQ()];
+      LC.open = new Set([LC.draft.questions[0].id]); render(); window.scrollTo(0, 0); };
+    document.getElementById('lc-edit')?.addEventListener('click', go);
+    document.getElementById('lc-edit2')?.addEventListener('click', go);
+  } };
+}
+function lcEditor() {
+  const D = LC.draft, users = lcUsers();
+  let h = `<div class="page-head"><h1>🎙️ Le Cup bearbeiten</h1></div>
+    <div class="card">
+      <label class="field"><span>Titel</span><input data-lc="title" value="${esc(D.title || '')}" maxlength="60" placeholder="z. B. Interview zum Goatcup #3"></label>
+      <label class="field"><span>Einleitung <small>(optional)</small></span><textarea data-lc="intro" rows="2" maxlength="400">${esc(D.intro || '')}</textarea></label>
+      <label class="switch"><input type="checkbox" data-lc="showHome"${D.showHome !== false ? ' checked' : ''}><span></span>Auf der Startseite durchlaufen lassen</label>
+    </div>`;
+  h += D.questions.map((q, i) => {
+    const n = users.filter(u => (q.answers?.[u.id] || '').trim()).length;
+    return `<div class="card lc-ed" data-qi="${i}">
+      <div class="lc-ed-h"><span class="lc-num">F${i + 1}</span>
+        <button class="icon-btn sm" data-act="up" ${i ? '' : 'disabled'} aria-label="Nach oben">↑</button>
+        <button class="icon-btn sm" data-act="down" ${i < D.questions.length - 1 ? '' : 'disabled'} aria-label="Nach unten">↓</button>
+        <button class="icon-btn sm danger" data-act="del" aria-label="Frage löschen">🗑</button></div>
+      <label class="field"><span>Frage</span><textarea data-q="${i}" rows="2" maxlength="200" placeholder="Was war dein bestes Tor?">${esc(q.q || '')}</textarea></label>
+      <details class="lc-answers" data-id="${q.id}"${LC.open.has(q.id) ? ' open' : ''}><summary>Antworten der Spieler <b class="lc-cnt">${n}/${users.length}</b></summary>
+        ${users.map(u => `<label class="lc-ans-ed">${avatar(u, 'sm')}<span>${esc(dname(u))}</span><textarea data-a="${i}" data-u="${u.id}" rows="2" maxlength="400" placeholder="Antwort von ${esc(dname(u))} …">${esc(q.answers?.[u.id] || '')}</textarea></label>`).join('')}
+      </details></div>`;
+  }).join('');
+  h += `<button class="btn ghost block" id="lc-add">＋ Frage hinzufügen</button>
+    <div class="lc-bar"><button class="btn ghost" id="lc-cancel">Abbrechen</button><button class="btn" id="lc-save">💾 Speichern</button></div>`;
+  return { html: h, mount() {
+    app.querySelectorAll('[data-lc]').forEach(el => el.oninput = el.onchange = () => { D[el.dataset.lc] = el.type === 'checkbox' ? el.checked : el.value; });
+    app.querySelectorAll('[data-q]').forEach(el => el.oninput = () => { D.questions[+el.dataset.q].q = el.value; });
+    app.querySelectorAll('[data-a]').forEach(el => el.oninput = () => {
+      const q = D.questions[+el.dataset.a]; (q.answers ||= {})[el.dataset.u] = el.value;
+      const box = el.closest('.lc-ed'); box.querySelector('.lc-cnt').textContent = `${users.filter(u => (q.answers[u.id] || '').trim()).length}/${users.length}`;
+    });
+    app.querySelectorAll('.lc-answers').forEach(d => d.ontoggle = () => { d.open ? LC.open.add(d.dataset.id) : LC.open.delete(d.dataset.id); });
+    app.querySelectorAll('.lc-ed [data-act]').forEach(b => b.onclick = () => {
+      const i = +b.closest('.lc-ed').dataset.qi, Q = D.questions;
+      if (b.dataset.act === 'del') { if ((Q[i].q || Object.values(Q[i].answers || {}).some(Boolean)) && !confirm(`Frage ${i + 1} mit allen Antworten löschen?`)) return; Q.splice(i, 1); }
+      else { const j = b.dataset.act === 'up' ? i - 1 : i + 1; [Q[i], Q[j]] = [Q[j], Q[i]]; }
+      render();
+    });
+    document.getElementById('lc-add').onclick = () => { const q = lcNewQ(); D.questions.push(q); LC.open.add(q.id); render();
+      setTimeout(() => app.querySelector(`.lc-ed[data-qi="${D.questions.length - 1}"] textarea`)?.focus(), 50); };
+    document.getElementById('lc-cancel').onclick = () => { if (!confirm('Änderungen verwerfen?')) return; LC.edit = false; LC.draft = null; render(); };
+    document.getElementById('lc-save').onclick = async () => {
+      const clean = { title: (D.title || '').trim(), intro: (D.intro || '').trim(), showHome: D.showHome !== false, updatedAt: Date.now(),
+        questions: D.questions.filter(q => (q.q || '').trim()).map(q => ({ id: q.id, q: q.q.trim(),
+          answers: Object.fromEntries(Object.entries(q.answers || {}).map(([k, v]) => [k, (v || '').trim()]).filter(([, v]) => v)) })) };
+      if (await run(() => db.saveLeCup(clean), 'Le Cup gespeichert 🎙️')) { LC.edit = false; LC.draft = null; render(); window.scrollTo(0, 0); }
+    };
+  } };
 }
 
 // ---------------------------------------------------------------- Hall of Fame
@@ -1257,7 +1375,7 @@ async function seedDemo() {
 }
 
 // ================================================================ Router
-const routes = { '': pageHome, turniere: pageTurniere, turnier: pageTurnier, spieler: null, spiele: pageSpiele, profil: pageProfil, neu: pageNeu };
+const routes = { lecup: pageLeCup, '': pageHome, turniere: pageTurniere, turnier: pageTurnier, spieler: null, spiele: pageSpiele, profil: pageProfil, neu: pageNeu };
 
 function renderChrome() {
   const [p] = location.hash.replace(/^#\/?/, '').split('/');
@@ -1295,6 +1413,6 @@ document.addEventListener('click', e => {
 
 render();
 initDB(
-  data => { S.users = data.users; S.tournaments = data.tournaments; S.error = data.error || null; S.ready = true; render(false); },
+  data => { S.users = data.users; S.tournaments = data.tournaments; S.lecup = data.lecup || null; S.error = data.error || null; S.ready = true; render(false); },
   me => { S.me = me; S.authReady = true; render(false); }
 ).catch(e => { S.ready = true; S.error = 'Datenbank konnte nicht geladen werden: ' + errMsg(e); render(); });

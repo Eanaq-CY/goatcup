@@ -5,6 +5,7 @@ import { newId } from './bracket.js';
 // ?demo in der Adresse erzwingt den Demo-Modus (zum Testen, ohne echte Daten anzufassen)
 export const DEMO = !firebaseConfig || new URLSearchParams(location.search).has('demo');
 export let db = null;
+const LECUP_ID = '_lecup';
 
 const toEmail = u => `${u.trim().toLowerCase()}@${EMAIL_DOMAIN}`;
 const isAdminName = u => (u || '').toLowerCase() === ADMIN_USERNAME.toLowerCase();
@@ -43,8 +44,10 @@ async function firebaseBackend() {
 
   return {
     start(onData, onAuth) {
-      const emit = () => { if (gotU && gotT) onData({ users, tournaments: tours }); };
-      const fail = e => { console.error(e); onData({ users, tournaments: tours, error: errMsg(e) }); };
+      // Le Cup (Interview) liegt als Sonder-Dokument in „tournaments“ – so gelten die bestehenden Regeln (alle lesen, Admin schreibt)
+      const split = () => ({ tournaments: tours.filter(t => t.kind !== 'lecup'), lecup: tours.find(t => t.kind === 'lecup') || null });
+      const emit = () => { if (gotU && gotT) onData({ users, ...split() }); };
+      const fail = e => { console.error(e); onData({ users, ...split(), error: errMsg(e) }); };
       F.onSnapshot(F.collection(fs, 'users'), s => { users = {}; s.forEach(d => users[d.id] = { ...d.data(), id: d.id }); gotU = true; emit(); }, fail);
       F.onSnapshot(F.collection(fs, 'tournaments'), s => { tours = []; s.forEach(d => tours.push({ ...d.data(), id: d.id })); gotT = true; emit(); }, fail);
       A.onAuthStateChanged(auth, u => {
@@ -69,6 +72,7 @@ async function firebaseBackend() {
     deleteUser: id => F.deleteDoc(F.doc(fs, 'users', id)),
     saveTournament: t => F.setDoc(F.doc(fs, 'tournaments', t.id), JSON.parse(JSON.stringify(t))),
     deleteTournament: id => F.deleteDoc(F.doc(fs, 'tournaments', id)),
+    saveLeCup: doc => F.setDoc(F.doc(fs, 'tournaments', LECUP_ID), JSON.parse(JSON.stringify({ ...doc, kind: 'lecup' }))),
   };
 }
 
@@ -81,7 +85,8 @@ function localBackend() {
   let onD = () => {}, onA = () => {};
   const getSession = () => { try { return localStorage.getItem(SK); } catch { return null; } };
   const setSession = v => { try { v ? localStorage.setItem(SK, v) : localStorage.removeItem(SK); } catch {} };
-  const emit = () => onD({ users: structuredClone(d.users), tournaments: Object.values(structuredClone(d.tournaments)) });
+  const emit = () => { const all = Object.values(structuredClone(d.tournaments));
+    onD({ users: structuredClone(d.users), tournaments: all.filter(t => t.kind !== 'lecup'), lecup: all.find(t => t.kind === 'lecup') || null }); };
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { throw new Error('Gerätespeicher voll (Demo-Modus).'); }
     emit();
@@ -116,6 +121,7 @@ function localBackend() {
     async deleteUser(id) { delete d.users[id]; save(); },
     async saveTournament(t) { d.tournaments[t.id] = structuredClone(t); save(); },
     async deleteTournament(id) { delete d.tournaments[id]; save(); },
+    async saveLeCup(doc) { d.tournaments[LECUP_ID] = { ...structuredClone(doc), id: LECUP_ID, kind: 'lecup' }; save(); },
     async resetAll() { d = empty(); setSession(null); save(); onA(null); },
   };
 }
