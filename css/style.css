@@ -1263,3 +1263,6 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
   .mtimer { font-size: 13px; padding: 5px 11px; min-height: 30px; }
   .mtimer em { font-size: 12px; }
 }
+/* Stoppuhr in den Spielkarten des K.-o.-Baums */
+.mclock { display: flex; justify-content: flex-end; padding: 5px 8px 3px; border-top: 1px solid rgba(255, 255, 255, .04); }
+.mclock .mtimer { font-size: 12.5px; padding: 3px 10px; min-height: 26px; }

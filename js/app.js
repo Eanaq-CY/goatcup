@@ -354,7 +354,8 @@ function matchCard(t, m, lookup) {
   const live = !m.winner && B.isPlayable(m);
   const meta = m.when && !m.winner ? `<div class="mwhen">📅 ${esc(fmtWhen(m.when))}</div>` : '';
   const attrs = t.preview ? '' : `data-t="${t.id}" data-match="${m.id}"`;
-  return `<button class="match${live ? ' live' : ''}" ${attrs}>${meta}${row(m.p1, m.s1, m.pen1)}${row(m.p2, m.s2, m.pen2)}</button>`;
+  const clock = t.preview ? '' : timerChip(t, m);
+  return `<button class="match${live ? ' live' : ''}" ${attrs}>${meta}${row(m.p1, m.s1, m.pen1)}${row(m.p2, m.s2, m.pen2)}${clock ? `<div class="mclock">${clock}</div>` : ''}</button>`;
 }
 
 function bracketHTML(t, lookup = userById) {
@@ -399,7 +400,7 @@ const clockMs = m => (m.tAcc || 0) + (m.tStart ? Date.now() - m.tStart : 0);
 const fmtDur = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`; };
 function timerChip(t, m) {
-  if (!B.isPlayable(m) || t.format === 'single') return '';
+  if (!B.isPlayable(m)) return '';
   const ms = clockMs(m), run = !!m.tStart, played = B.isPlayed(m), act = isAdmin() && (!played || run);
   if (!run && !ms && !act) return '';
   const tick = run ? ` data-tick="${m.tStart}" data-acc="${m.tAcc || 0}"` : '';
