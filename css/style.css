@@ -1250,10 +1250,15 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 .mtimer b { font-weight: 800; }
 .mtimer em { font-style: normal; font-size: 10px; opacity: .7; }
 .mtimer.act { cursor: pointer; }
-.mtimer.act:hover { border-color: var(--gold); }
+@media (hover: hover) { .mtimer.act:not(.run):hover { border-color: var(--gold); } }
 .mtimer.run { background: rgba(255, 70, 70, .14); border-color: rgba(255, 90, 90, .6); color: #ff9a9a; }
 .mt-dot { width: 7px; height: 7px; border-radius: 50%; background: #ff4d4d; animation: mtblink 1s steps(2) infinite; }
 @keyframes mtblink { 50% { opacity: .2; } }
 @media (min-width: 700px) {
   .mrow:not(.has-odds) .mtimer { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 14px; padding: 6px 14px; }
+}
+@media (max-width: 699px) {
+  .mrow-meta { align-items: center; }
+  .mtimer { font-size: 13px; padding: 5px 11px; min-height: 30px; }
+  .mtimer em { font-size: 12px; }
 }
