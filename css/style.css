@@ -826,3 +826,16 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .hof-n span, .hof small, .hof-also { font-size: 11px; }
 .hof.fame { box-shadow: inset 0 0 30px rgba(233, 200, 98, .15); }
 .hof.shame .hof-card .fut { --rot: -2deg; }
+
+/* ---------- Ewige Tabelle: Elo im Kartenstil */
+.rank-row.rk { position: relative; padding: 8px 12px 8px 14px; color: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--glow, rgba(242, 205, 92, .45)) 40%, transparent), transparent 60%); }
+.rank-row.rk::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--fr); }
+.rank-row.rk .nm small { color: var(--ovr, #e9c862); font-size: 11.5px; font-weight: 600; }
+.rk-elo { flex: none; width: 36px; height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  clip-path: polygon(50% 0, 100% 10%, 100% 84%, 50% 100%, 0 84%, 0 10%); background: var(--bgc); color: var(--ovr, var(--tx)); }
+.rk-elo b { font: 800 19px/1 'Saira Condensed', sans-serif; text-shadow: var(--ovrsh, none); }
+.rk-elo.x3 b { font-size: 15px; }
+.rk-elo i { font: 700 8px/1 'Saira Condensed', sans-serif; font-style: normal; letter-spacing: .12em; opacity: .85; }
+.rk-wrap { filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
+.rk-wrap { display: block; padding: 2px; clip-path: polygon(50% 0, 100% 10%, 100% 84%, 50% 100%, 0 84%, 0 10%); background: var(--fr); flex: none; }

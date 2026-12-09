@@ -529,7 +529,7 @@ function pageHome() {
   const recent = allPlayedMatches().slice(0, 5);
   if (recent.length) h += section('Letzte Ergebnisse', `<div class="list">${recent.map(x => matchRow(x)).join('')}</div>`, '<a class="link" href="#/spiele">Alle →</a>');
   if (Object.keys(S.users).length) h += section('Hall of Fame / Shame', hallOfFameHTML());
-  const rk = ranking().filter(x => x.s.tournaments > 0).slice(0, 5);
+  const rk = eloRanking().filter(x => x.s.tournaments > 0).slice(0, 5);
   if (rk.length) h += section('Ewige Tabelle', rankTable(rk), '<a class="link" href="#/spieler">Alle →</a>');
   if (isAdmin() && cur) h += `<a class="btn block big-btn new-btn" href="#/neu">＋ Neues Turnier</a>`;
   return h;
@@ -559,10 +559,18 @@ function hallOfFameHTML() {
   </div>`;
 }
 
+// Cup-Sieger zuerst (nach Elo), dann alle anderen (nach Elo) – wie auf der Spieler-Seite
+function eloRanking() {
+  const all = Object.values(S.users).filter(u => !u.deleted).map(u => ({ u, s: statOf(u.id), e: eloOf(u.id) }));
+  return all.sort((a, b) => (b.s.titles > 0) - (a.s.titles > 0) || b.e.raw - a.e.raw || b.s.titles - a.s.titles || dname(a.u).localeCompare(dname(b.u)));
+}
 function rankTable(rows) {
-  return `<div class="rank">${rows.map((x, i) => `<a class="rank-row" href="#/spieler/${x.u.id}">
-    <span class="pos">${i + 1}</span>${avatar(x.u, 'sm')}<span class="nm">${esc(dname(x.u))}</span>
-    <span class="r-stats"><span title="Titel">🏆${x.s.titles}</span><span title="2. Plätze">🥈${x.s.second}</span><span title="3. Plätze">🥉${x.s.third}</span><span class="wl" title="Siege-Niederlagen">${x.s.won}-${x.s.lost}</span></span></a>`).join('')}</div>`;
+  return `<div class="rank">${rows.map((x, i) => {
+    const c = cardInfo(x.u.id), T = CARD_TYPES[c.tier];
+    return `<a class="rank-row rk fut-${c.tier}" href="#/spieler/${x.u.id}">
+    <span class="pos">${i + 1}</span>${avatar(x.u, 'sm')}<span class="nm">${esc(dname(x.u))}<small>${T.emoji} ${T.name}</small></span>
+    <span class="r-stats"><span title="Turniersiege">🏆${x.s.titles}</span><span class="wl" title="Siege-Niederlagen">${x.s.won}-${x.s.lost}</span></span>
+    <span class="rk-wrap" title="Elo${c.capped ? ' – Maximum ohne Cup-Sieg' : ''}"><span class="rk-elo${c.ovr >= 100 ? ' x3' : ''}"><b>${c.ovr}</b><i>${c.capped ? '🔒' : 'ELO'}</i></span></span></a>`; }).join('')}</div>`;
 }
 
 function pageTurniere() {
