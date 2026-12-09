@@ -1008,7 +1008,7 @@ function pageTurnier(id) {
   const t = S.tournaments.find(x => x.id === id);
   if (!t) return empty('Turnier nicht gefunden.', '<a class="btn" href="#/turniere">Zur Übersicht</a>');
   const pl = Object.entries(t.placements || {}).sort((a, b) => a[1] - b[1]);
-  let h = `<div class="page-head"><div><h1>${esc(t.name)}</h1><div class="sub">${fmtDate(t.createdAt)} · ${t.players.length} Spieler · ${fmtName(t)} · <span class="pill ${t.status}">${t.status === 'finished' ? 'Beendet' : 'Läuft'}</span></div></div></div>`;
+  let h = `<div class="page-head"><div><h1>${esc(t.name)}${isAdmin() && t.format !== 'single' ? '<button class="t-ren" id="t-ren" aria-label="Turnier umbenennen" title="Umbenennen">✏️</button>' : ''}</h1><div class="sub">${fmtDate(t.createdAt)} · ${t.players.length} Spieler · ${fmtName(t)} · <span class="pill ${t.status}">${t.status === 'finished' ? 'Beendet' : 'Läuft'}</span></div></div></div>`;
   if (t.format !== 'manual') h += `<p class="hint">Tippe auf ein Spiel für Infos${isAdmin() ? ' oder um das Ergebnis einzutragen' : ''}.</p>`;
   if (t.format === 'manual') h += `<p class="hint">📜 Nachgetragenes Turnier – nur die Platzierungen sind erfasst.</p>` + podiumHTML(t);
   if (t.format === 'league') h += section('Liga', groupsHTML(t));
@@ -1028,6 +1028,7 @@ function pageTurnier(id) {
     const dr = document.getElementById('t-draw'); if (dr) dr.onclick = () => openDraw(t, { replay: true });
     if (!isAdmin()) return;
     document.getElementById('t-edit').onclick = () => t.format === 'manual' ? openManualEditor(t) : openTournamentEditor(t);
+    document.getElementById('t-ren')?.addEventListener('click', () => t.format === 'manual' ? openManualEditor(t) : openTournamentEditor(t));
     document.getElementById('t-del').onclick = async () => {
       if (!confirm(`"${t.name}" wirklich endgültig löschen? Alle Ergebnisse gehen verloren.`)) return;
       if (await run(() => db.deleteTournament(t.id), 'Turnier gelöscht')) location.hash = '#/turniere';

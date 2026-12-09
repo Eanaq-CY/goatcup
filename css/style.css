@@ -1173,3 +1173,4 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 .bets-top { white-space: nowrap; }
 .bets-how { margin-left: auto; font-size: 10.5px; opacity: .75; }
 .bets-login { color: var(--gold); font-size: 11.5px; }
+.t-ren { margin-left: 8px; vertical-align: middle; background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; font-size: 14px; cursor: pointer; }
