@@ -588,7 +588,7 @@ function pageHome() {
   return { html: h, mount() {
     if (tick.length) startTicker(tick);
     if (!running) return;
-    document.getElementById('fav-cfg')?.addEventListener('click', () => openFavEditor(running));
+    ['fav-cfg', 'fav-cfg2'].forEach(id => document.getElementById(id)?.addEventListener('click', () => openFavEditor(running)));
     app.querySelectorAll('[data-betm]').forEach(b => b.onclick = () => openBet(running, b.dataset.betm));
     app.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => openWinBet(running, b.dataset.fav));
   } };
@@ -668,24 +668,40 @@ function winPool(t, excl) {
   return { alive, st, n, total: alive.reduce((a, k) => a + st[k], 0) };
 }
 function winOddsFor(t, pick, uid, stake) {
-  const man = +t.fav?.odds?.[pick]; if (man > 1) return man;
   const pool = winPool(t, uid), w = id => Math.pow(10, strength(id) / 80), wsum = pool.alive.reduce((a, id) => a + w(id), 0) || 1;
   return toOdds((pool.st[pick] + stake + WIN_SEED * w(pick) / wsum) / (pool.total + stake + WIN_SEED), 50);
 }
-function favorites(t, manual = true) {
+function favorites(t) {
   const pool = winPool(t), alive = pool.alive;
   const w = Object.fromEntries(alive.map(id => [id, Math.pow(10, strength(id) / 80)]));
-  const wsum = Object.values(w).reduce((a, b) => a + b, 0) || 1, sum = pool.total + WIN_SEED, man = manual ? t.fav?.odds || {} : {};
-  return alive.map(id => ({ id, odds: +man[id] > 1 ? +man[id] : toOdds((pool.st[id] + WIN_SEED * w[id] / wsum) / sum, 50), manual: +man[id] > 1, stake: pool.st[id] }))
+  const wsum = Object.values(w).reduce((a, b) => a + b, 0) || 1, sum = pool.total + WIN_SEED;
+  return alive.map(id => ({ id, odds: toOdds((pool.st[id] + WIN_SEED * w[id] / wsum) / sum, 50), stake: pool.st[id] }))
     .sort((a, b) => a.odds - b.odds || dname(S.users[a.id]).localeCompare(dname(S.users[b.id])));
 }
+// Final Four: die 4 Spieler mit den meisten Votes (trägt der Admin im ⚙️-Menü ein)
+function finalFour(t) {
+  const v = t.fav?.votes || {};
+  return (t.players || []).filter(id => S.users[id] && +v[id] > 0)
+    .sort((a, b) => v[b] - v[a] || strength(b) - strength(a)).slice(0, 4).map(id => ({ id, votes: +v[id] }));
+}
+function favCard(t, id, odds, extra = '', cls = '') {
+  const c = cardInfo(id), mine = myBet(t, WIN)?.pick === id, out = odds == null;
+  return `<button class="fav-it fut-${c.tier}${mine ? ' on' : ''}${out ? ' out' : ''}${cls}" ${out ? 'disabled' : `data-fav="${id}"`}>${mine ? '<span class="fav-tip">🎲</span>' : ''}${extra}
+    <span class="rk-wrap"><span class="rk-elo${c.ovr >= 100 ? ' x3' : ''}"><b>${c.ovr}</b><i>ELO</i></span></span>
+    <span class="fav-nm">${esc(dname(S.users[id]))}</span><span class="fav-q">${out ? 'raus' : fmtOdds(odds)}</span></button>`;
+}
 function favHTML(t) {
-  if (t.fav?.show === false) return isAdmin() ? '<div class="fav-off">⭐ Favoritenliste ausgeblendet · <button class="link-btn2" id="fav-cfg">einstellen</button></div>' : '';
-  const f = favorites(t).slice(0, 6); if (!f.length) return '';
-  return `<div class="fav"><div class="fav-h"><b>⭐ Favoriten</b><small>Quote auf den Turniersieg · antippen zum Wetten</small>${isAdmin() ? '<button class="fav-cfg" id="fav-cfg" aria-label="Favoriten einstellen">⚙️</button>' : ''}</div>
-    <div class="fav-list">${f.map((x, i) => { const c = cardInfo(x.id), mine = myBet(t, WIN)?.pick === x.id; return `<button class="fav-it fut-${c.tier}${mine ? ' on' : ''}" data-fav="${x.id}">${mine ? '<span class="fav-tip">🎲</span>' : ''}
-      <span class="fav-pos">${i + 1}</span><span class="rk-wrap"><span class="rk-elo${c.ovr >= 100 ? ' x3' : ''}"><b>${c.ovr}</b><i>ELO</i></span></span>
-      <span class="fav-nm">${esc(dname(S.users[x.id]))}</span><span class="fav-q">${fmtOdds(x.odds)}</span></button>`; }).join('')}</div>${(() => { const mb = myBet(t, WIN); return mb && S.users[mb.pick] ? `<div class="fav-mine">🏆 Dein Siegertipp: <b>${esc(dname(S.users[mb.pick]))}</b> · ${mb.stake} ${COIN} zu ${fmtOdds(mb.odds)}</div>` : ''; })()}</div>`;
+  const all = favorites(t); if (!all.length) return '';
+  const odds = Object.fromEntries(all.map(x => [x.id, x.odds])), mb = myBet(t, WIN);
+  const cfg = isAdmin() ? '<button class="fav-cfg" id="fav-cfg" aria-label="Final Four einstellen">⚙️</button>' : '';
+  let h = `<div class="fav"><div class="fav-h"><b>🏆 Wer holt den Cup?</b><small>antippen zum Wetten</small>${cfg}</div>
+    <div class="fav-list">${all.map(x => favCard(t, x.id, x.odds)).join('')}</div>
+    ${mb && S.users[mb.pick] ? `<div class="fav-mine">🎲 Dein Siegertipp: <b>${esc(dname(S.users[mb.pick]))}</b> · ${mb.stake} ${COIN} zu ${fmtOdds(mb.odds)}</div>` : ''}</div>`;
+  const ff = finalFour(t);
+  if (t.fav?.show !== false && ff.length) h += `<div class="fav ff"><div class="fav-h"><b>⭐ Final Four</b><small>nach Votes</small></div>
+    <div class="ff-list">${ff.map((x, i) => favCard(t, x.id, odds[x.id] ?? null, `<span class="fav-pos">${i + 1}</span><span class="ff-votes">🗳️ ${x.votes}</span>`, ' ff-it')).join('')}</div></div>`;
+  else if (isAdmin() && !ff.length) h += '<div class="fav-off">⭐ Final Four: noch keine Votes eingetragen · <button class="link-btn2" id="fav-cfg2">Votes eintragen</button></div>';
+  return h;
 }
 function betsHTML(t) {
   const me = myUid(), w = me ? wallet(t, me) : null, anyOpen = B.allMatches(t).some(m => B.isPlayable(m) && !B.isPlayed(m));
@@ -754,7 +770,7 @@ function openWinBet(t, pick) {
   const q = fx.odds, u = S.users[pick], pool = winPool(t);
   const why = !me ? 'Zum Wetten bitte <a href="#/profil">anmelden</a>.' : t.status !== 'running' ? 'Das Turnier ist vorbei.' : avail < 1 ? 'Kein Guthaben mehr – warte auf die Ergebnisse deiner offenen Tipps.' : '';
   showModal(`<div class="m-head"><small>🎲 Wettbüro · ${esc(t.name)}</small><h2>🏆 Turniersieger</h2></div>
-    <div class="wb-win"><div class="wb-card">${playerCard(u)}</div><div class="wb-q"><small>Quote</small><b>${fmtOdds(q)}</b>${fx.manual ? '<em>vom Admin festgelegt</em>' : ''}</div></div>
+    <div class="wb-win"><div class="wb-card">${playerCard(u)}</div><div class="wb-q"><small>Quote</small><b>${fmtOdds(q)}</b>${t.fav?.votes?.[pick] ? `<em>🗳️ ${t.fav.votes[pick]} Votes</em>` : ''}</div></div>
     <div class="wb-pool"><small>${pool.n ? `Im Sieger-Pott: <b>${pool.total} ${COIN}</b> aus ${pool.n} ${pool.n === 1 ? 'Tipp' : 'Tipps'} · auf ${esc(dname(u))}: ${fx.stake} ${COIN}` : 'Noch keine Siegertipps – die Quoten starten nach Elo und bewegen sich mit jedem Einsatz.'}</small></div>
     ${why ? `<p class="wb-why">${why}</p>` : `
     ${old && old.pick !== pick ? `<p class="wb-why">Ersetzt deinen Siegertipp auf ${esc(dname(S.users[old.pick]))} (${old.stake} ${COIN}).</p>` : ''}
@@ -781,24 +797,24 @@ function openWinBet(t, pick) {
   });
 }
 function openFavEditor(t) {
-  const auto = favorites(t, false);
-  showModal(`<h2>⭐ Favoriten einstellen</h2>
-    <label class="switch"><input type="checkbox" id="fv-show"${t.fav?.show === false ? '' : ' checked'}><span></span>Favoritenliste auf der Startseite zeigen</label>
-    <p class="hint">Leeres Feld = Quote automatisch aus den Siegertipps der Spieler (Start nach Elo). Trag eine eigene Quote ein (z. B. 2,5), um sie fest zu überschreiben. Ausgeschiedene Spieler fallen automatisch raus, und ohne laufendes Turnier ist die Liste nie sichtbar.</p>
-    <div class="fv-list">${auto.map(x => `<label class="fv-row">${avatar(S.users[x.id], 'sm')}<span>${esc(dname(S.users[x.id]))}</span>
-      <input type="text" inputmode="decimal" data-fv="${x.id}" placeholder="${fmtOdds(x.odds)}" value="${t.fav?.odds?.[x.id] ? fmtOdds(t.fav.odds[x.id]) : ''}"></label>`).join('')}</div>
-    <div class="btn-row"><button class="btn" id="fv-save">Speichern</button><button class="btn ghost" id="fv-reset">↺ Alle automatisch</button></div>`, root => {
-    root.querySelector('#fv-reset').onclick = () => root.querySelectorAll('[data-fv]').forEach(i => i.value = '');
+  const v = t.fav?.votes || {}, ps = (t.players || []).filter(id => S.users[id]).sort((a, b) => (+v[b] || 0) - (+v[a] || 0) || dname(S.users[a]).localeCompare(dname(S.users[b])));
+  showModal(`<h2>⭐ Final Four einstellen</h2>
+    <label class="switch"><input type="checkbox" id="fv-show"${t.fav?.show === false ? '' : ' checked'}><span></span>Final Four auf der Startseite zeigen</label>
+    <p class="hint">Trag bei jedem Spieler ein, wie viele Votes er bekommen hat. Die 4 mit den meisten Votes bilden die Final Four (bei Gleichstand entscheidet die Elo). Die Wettquoten ergeben sich weiter aus den Einsätzen. Ohne laufendes Turnier ist nichts davon sichtbar.</p>
+    <div class="fv-list">${ps.map(id => `<label class="fv-row">${avatar(S.users[id], 'sm')}<span>${esc(dname(S.users[id]))}</span>
+      <span class="fv-step"><button type="button" class="chip" data-d="-1" data-for="${id}">−</button><input type="number" min="0" inputmode="numeric" data-fv="${id}" placeholder="0" value="${+v[id] || ''}"><button type="button" class="chip" data-d="1" data-for="${id}">+</button></span></label>`).join('')}</div>
+    <div class="fv-prev" id="fv-prev"></div>
+    <div class="btn-row"><button class="btn" id="fv-save">Speichern</button><button class="btn ghost" id="fv-reset">↺ Votes leeren</button></div>`, root => {
+    const ins = [...root.querySelectorAll('[data-fv]')], prev = root.querySelector('#fv-prev');
+    const read = () => Object.fromEntries(ins.map(i => [i.dataset.fv, Math.max(0, parseInt(i.value, 10) || 0)]).filter(([, n]) => n > 0));
+    const upd = () => { const ff = finalFour({ ...t, fav: { votes: read() } }); prev.innerHTML = ff.length ? `Final Four: ${ff.map((x, i) => `<b>${i + 1}. ${esc(dname(S.users[x.id]))}</b> (${x.votes})`).join(' · ')}` : 'Noch keine Votes.'; };
+    ins.forEach(i => i.oninput = upd);
+    root.querySelectorAll('[data-d]').forEach(b => b.onclick = e => { e.preventDefault(); const i = root.querySelector(`[data-fv="${b.dataset.for}"]`); i.value = Math.max(0, (parseInt(i.value, 10) || 0) + +b.dataset.d) || ''; upd(); });
+    root.querySelector('#fv-reset').onclick = () => { ins.forEach(i => i.value = ''); upd(); };
+    upd();
     root.querySelector('#fv-save').onclick = async () => {
-      const odds = {};
-      for (const i of root.querySelectorAll('[data-fv]')) {
-        if (!i.value.trim()) continue;
-        const v = parseFloat(i.value.replace(',', '.'));
-        if (!(v > 1 && v <= 50)) return toast('Quoten müssen zwischen 1,01 und 50 liegen.', 'err');
-        odds[i.dataset.fv] = r2(v);
-      }
-      const t2 = structuredClone(t); t2.fav = { show: root.querySelector('#fv-show').checked, odds };
-      if (await run(() => db.saveTournament(t2), 'Favoriten gespeichert')) closeModal();
+      const t2 = structuredClone(t); t2.fav = { show: root.querySelector('#fv-show').checked, votes: read() };
+      if (await run(() => db.saveTournament(t2), 'Final Four gespeichert')) closeModal();
     };
   });
 }

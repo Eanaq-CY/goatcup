@@ -1127,3 +1127,19 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 .wb-q small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; }
 .wb-q b { font: 800 40px/1 'Saira Condensed', sans-serif; color: #ffe08a; text-shadow: 0 0 18px rgba(255, 213, 74, .35); }
 .wb-q em { font-style: normal; font-size: 11px; color: var(--muted); }
+
+/* ================= Final Four */
+.fav.ff { margin-top: -2px; }
+.ff-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.ff-it { width: auto; padding-top: 14px; }
+.ff-it .fav-pos { font-size: 13px; }
+.ff-votes { order: 1; font: 700 10.5px "Inter", sans-serif; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+
+.fav-it.out { opacity: .45; filter: grayscale(.7); cursor: default; }
+.fv-step { display: flex; align-items: center; gap: 4px; }
+.fv-step .chip { width: 30px; height: 30px; padding: 0; justify-content: center; }
+.fv-row .fv-step input { width: 56px; padding: 6px 4px; }
+.fv-prev { font-size: 12.5px; color: var(--muted); margin: -4px 0 12px; }
+.fv-prev b { color: var(--gold); font-weight: 700; }
+.fv-row > .fv-step { flex: none; }
+.fav-h { flex-wrap: nowrap; } .fav-h b { white-space: nowrap; }
