@@ -1677,7 +1677,7 @@ function openMatch(tid, mid) {
       const before = { goat: championId(), cards: structuredClone(CARDS) };   // Stand vor dem Sieg – für die Siegerehrung
       if (await run(() => db.saveTournament(tt))) {
         closeModal();
-        if (tt.status === 'finished' && !wasDone && !single) celebrate(tt, before);
+        if (tt.status === 'finished' && !wasDone && !single) { await releaseGoat(tt.winner); celebrate(tt, { ...before, released: true }); }
         else if (!koBefore && tt.rounds) toast(`Vorrunde beendet – der K.-o.-Baum steht! 🔥`, 'ok');
         else toast(resets ? `Gespeichert – ${resets} Folgespiel(e) zurückgesetzt` : 'Gespeichert ✓', 'ok');
       }
@@ -1712,16 +1712,23 @@ function championBefore(t) {
   const wonBefore = prev.some(x => x.winner === t.winner);
   return { goat: prev[0]?.winner || null, cards: { [t.winner]: { type: prev[0]?.winner === t.winner ? 'goat' : wonBefore ? 'icon' : 'gold' } } };
 }
+// Cup-Sieg schlägt manuelle Karten: wer die GOAT-Karte von Hand hatte, wird auf Automatisch gesetzt (→ Icon),
+// und der Sieger verliert eine manuell gesetzte andere Karte (→ wird automatisch GOAT).
+async function releaseGoat(winner) {
+  const ids = Object.values(S.users).filter(u => !u.deleted && userCard(u) && (u.id === winner ? userCard(u) !== 'goat' : userCard(u) === 'goat')).map(u => u.id);
+  for (const id of ids) { try { await db.updateUser(id, { card: null, cardV: 2 }); } catch (e) { console.warn('Karte zurücksetzen fehlgeschlagen', id, e); } }
+}
 function celebrate(t, before = championBefore(t)) {
   SFX.unlock();
   const w = userById(t.winner); if (!w) return;
-  const manual = id => { const c = userCard(S.users[id]); return c && CARD_TYPES[c] ? c : null; };
+  const manual = id => { if (before.released && (id === t.winner || id === before.goat)) return null; const c = userCard(S.users[id]); return c && CARD_TYPES[c] ? c : null; };
   const oldTier = before.cards?.[w.id]?.type || 'gold';
   const defended = before.goat === w.id || oldTier === 'goat';
-  const goatLocked = !!cardOverride('goat') && cardOverride('goat') !== w.id;      // Admin hat den GOAT manuell festgelegt
+  const goatLocked = !before.released && !!cardOverride('goat') && cardOverride('goat') !== w.id;      // Admin hat den GOAT manuell festgelegt
   const becomesGoat = !defended && !goatLocked && (!manual(w.id) || manual(w.id) === 'goat');
   const exId = becomesGoat && before.goat && before.goat !== w.id && S.users[before.goat] && !S.users[before.goat].deleted ? before.goat : null;
-  const ex = exId ? userById(exId) : null, exTier = exId ? (manual(exId) && manual(exId) !== 'goat' ? manual(exId) : 'icon') : null;
+  const ex = exId ? userById(exId) : null, exTier = exId ? (manual(exId) && manual(exId) !== 'goat' ? manual(exId)
+    : statOf(exId).titles > 0 ? 'icon' : (CARDS[exId]?.type && CARDS[exId].type !== 'goat' ? CARDS[exId].type : 'gold')) : null;   // Icon nur mit echtem Titel
   const winTier = becomesGoat || defended ? 'goat' : (manual(w.id) || oldTier);
   const rnd = (a, b) => a + Math.random() * (b - a);
   const sparks = () => Array.from({ length: 22 }, (_, k) => `<i style="--a:${k * 16.4 + rnd(-6, 6)}deg;--l:${rnd(90, 190).toFixed(0)}px;--d:${rnd(0, .15).toFixed(2)}s"></i>`).join('');
@@ -1825,7 +1832,7 @@ function celebrate(t, before = championBefore(t)) {
       if (!skip) SFX.place();
       await wait(1800); if (skip) return;
       await transform(dc, ex, exTier, exTier === 'icon' ? '★★★ Icon-Legende ★★★' : CARD_TYPES[exTier].name, 'to-icon');
-      say(`${dname(ex)} wird zur ${CARD_TYPES[exTier].name}-Legende`, true);
+      say(exTier === 'icon' ? `${dname(ex)} wird zur Icon-Legende` : `${dname(ex)} ist jetzt ${CARD_TYPES[exTier].name}`, true);
       await wait(1800); if (skip) return;
     }
     await tap('👆 Tippen zum Abschluss');
