@@ -1239,3 +1239,5 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 .draw-groups.pairs .dslot { flex: 0 0 40%; }
 .draw-groups.pairs .dvs { flex: none; }
 .dc3.fly .dc3-name, .dc3.fly .dc3-tap, .dc3.fly .dc3-beams, .dc3.fly .dc3-sparks, .dc3.fly .dc3-ring { display: none; }
+/* In der Auslosung kein Hover/Neigen – sonst flackert die Karte unter dem Mauszeiger (Tippen geht trotzdem, Klick landet auf .draw) */
+.draw .fut { pointer-events: none; }
