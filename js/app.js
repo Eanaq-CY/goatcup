@@ -528,7 +528,7 @@ function pageHome() {
   }
   const recent = allPlayedMatches().slice(0, 5);
   if (recent.length) h += section('Letzte Ergebnisse', `<div class="list">${recent.map(x => matchRow(x)).join('')}</div>`, '<a class="link" href="#/spiele">Alle →</a>');
-  if (Object.keys(S.users).length) h += section('Hall of Fame', hallOfFameHTML());
+  if (Object.keys(S.users).length) h += section('Hall of Fame / Shame', hallOfFameHTML());
   const rk = ranking().filter(x => x.s.tournaments > 0).slice(0, 5);
   if (rk.length) h += section('Ewige Tabelle', rankTable(rk), '<a class="link" href="#/spieler">Alle →</a>');
   if (isAdmin() && cur) h += `<a class="btn block big-btn new-btn" href="#/neu">＋ Neues Turnier</a>`;
@@ -617,7 +617,7 @@ function pageSpieler() {
     ${golds.length ? `<section class="golds"><div class="legends-h"><h2>Herausforderer</h2><p>Noch ohne Cup-Sieg – Elo maximal <b>99</b>. Der Weg nach oben führt nur über einen Goatcup-Sieg.</p></div>
       <div class="futgrid">${golds.map(slot).join('')}</div></section>` : ''}`
     : empty('Noch keine Spieler. Registriert euch unter „Profil“!');
-  if (rk.length) h += section('Hall of Fame', hallOfFameHTML());
+  if (rk.length) h += section('Hall of Fame / Shame', hallOfFameHTML());
   return { html: h, mount() {
     const b = document.getElementById('add-guest');
     if (b) b.onclick = async () => {
