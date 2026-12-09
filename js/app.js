@@ -143,7 +143,7 @@ const CARD_TYPES = {
   boot:     { name: 'Goldener Schuh',  tag: 'GOLDENER SCHUH', emoji: '👟', desc: 'Meiste Tore insgesamt', count: 'max. 1×' },
   shame:    { name: 'Pechvogel',       tag: 'PECHVOGEL',      emoji: '🤡', desc: 'Meiste Niederlagen insgesamt', count: 'max. 1×' },
   bday:     { name: 'Geburtstag',      tag: 'GEBURTSTAG',     emoji: '🎂', desc: 'Hat heute Geburtstag – nur für einen Tag', count: 'beliebig' },
-  fire:     { name: 'On Fire',         tag: 'ON FIRE',        emoji: '🔥', desc: '3 oder mehr Siege in Folge – gibt +3 auf die Wertung', count: 'beliebig' },
+  fire:     { name: 'On Fire',         tag: 'ON FIRE',        emoji: '🔥', desc: '3 oder mehr Siege in Folge', count: 'beliebig' },
   gold:     { name: 'Gold',            tag: '',               emoji: '🥇', desc: 'Alle anderen Spieler', count: '' },
 };
 const CARD_ORDER = ['goat', 'icon', 'hero', 'inform', 'boot', 'shame', 'bday', 'fire'];
@@ -178,22 +178,29 @@ function computeCards() {
   return out;
 }
 
+// Elo (Zahl oben links): sammelt sich dauerhaft an und fällt nie.
+// Ohne Goatcup-Sieg ist bei 99 Schluss – erst ein Cup-Sieg öffnet die Grenze nach oben.
+const ELO = { base: 60, win: 1, draw: 0.5, tour: 1, third: 3, second: 5, title: 10, cap: 99 };
+function eloOf(id) {
+  const s = statOf(id);
+  const raw = Math.floor(ELO.base + s.won * ELO.win + s.draw * ELO.draw + s.tournaments * ELO.tour + s.third * ELO.third + s.second * ELO.second + s.titles * ELO.title);
+  const legend = s.titles > 0;
+  return { raw, legend, elo: legend ? raw : Math.min(ELO.cap, raw), capped: !legend && raw > ELO.cap };
+}
 function cardInfo(id) {
   const s = statOf(id), c = CARDS[id] || { type: 'gold', badges: [], streak: 0 };
   const tier = c.type;
   const rate = s.played ? Math.min(1, s.won / s.played) : 0;
-  let ovr = Math.round(58 + rate * 22 + Math.min(s.played, 40) * 0.3 + s.titles * 4 + s.second * 2 + s.third);
-  if (tier === 'fire' || c.badges.includes('fire')) ovr += 3;
-  ovr = Math.max(ovr, { honor: 90, goat: 90, icon: 87, hero: 84, inform: 82 }[tier] || 0);
-  ovr = Math.min(99, ovr);
+  const { elo: ovr, raw, legend, capped } = eloOf(id);
   const gpg = s.played ? s.gf / s.played : 0;
   const pos = !s.played ? 'NEU' : gpg >= 2.5 ? 'ST' : gpg >= 1.8 ? 'ZOM' : gpg >= 1.2 ? 'ZM' : gpg >= 0.7 ? 'ZDM' : 'IV';
-  return { s, tier, ovr, pos, rate: Math.round(rate * 100), badges: c.badges, streak: c.streak };
+  return { s, tier, ovr, raw, legend, capped, pos, rate: Math.round(rate * 100), badges: c.badges, streak: c.streak };
 }
+const LAUREL = `<svg class="laurel" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c9"/><stop offset="1" stop-color="#c9a447"/></linearGradient></defs><path d="M39.6 88.6 L31.2 85.3 L23.8 80.2 L17.6 73.5 L13.2 65.6 L10.6 56.9 L10.1 47.9 L11.5 39.0 L15.0 30.6 L20.3 23.2 M60.4 88.6 L68.8 85.3 L76.2 80.2 L82.4 73.5 L86.8 65.6 L89.4 56.9 L89.9 47.9 L88.5 39.0 L85.0 30.6 L79.7 23.2" fill="none" stroke="#d9b45a" stroke-width=".8"/><g fill="url(#lg)"><ellipse cx="37.1" cy="85.6" rx="5.0" ry="1.9" transform="rotate(-130 37.1 85.6)"/><ellipse cx="35.9" cy="90.0" rx="5.0" ry="1.9" transform="rotate(-200 35.9 90.0)"/><ellipse cx="29.5" cy="81.9" rx="4.8" ry="1.8" transform="rotate(-117 29.5 81.9)"/><ellipse cx="27.4" cy="85.8" rx="4.8" ry="1.8" transform="rotate(-187 27.4 85.8)"/><ellipse cx="22.9" cy="76.6" rx="4.6" ry="1.8" transform="rotate(-104 22.9 76.6)"/><ellipse cx="20.1" cy="79.8" rx="4.6" ry="1.8" transform="rotate(-174 20.1 79.8)"/><ellipse cx="17.6" cy="69.9" rx="4.5" ry="1.7" transform="rotate(-91 17.6 69.9)"/><ellipse cx="14.3" cy="72.3" rx="4.5" ry="1.7" transform="rotate(-161 14.3 72.3)"/><ellipse cx="13.9" cy="62.3" rx="4.3" ry="1.6" transform="rotate(-78 13.9 62.3)"/><ellipse cx="10.3" cy="63.8" rx="4.3" ry="1.6" transform="rotate(-148 10.3 63.8)"/><ellipse cx="12.0" cy="54.0" rx="4.1" ry="1.6" transform="rotate(-65 12.0 54.0)"/><ellipse cx="8.3" cy="54.6" rx="4.1" ry="1.6" transform="rotate(-135 8.3 54.6)"/><ellipse cx="12.0" cy="45.4" rx="4.0" ry="1.5" transform="rotate(-52 12.0 45.4)"/><ellipse cx="8.4" cy="45.2" rx="4.0" ry="1.5" transform="rotate(-122 8.4 45.2)"/><ellipse cx="13.9" cy="37.1" rx="3.8" ry="1.4" transform="rotate(-39 13.9 37.1)"/><ellipse cx="10.6" cy="36.1" rx="3.8" ry="1.4" transform="rotate(-109 10.6 36.1)"/><ellipse cx="17.6" cy="29.3" rx="3.6" ry="1.4" transform="rotate(-26 17.6 29.3)"/><ellipse cx="14.7" cy="27.7" rx="3.6" ry="1.4" transform="rotate(-96 14.7 27.7)"/><ellipse cx="22.9" cy="22.6" rx="3.4" ry="1.3" transform="rotate(-13 22.9 22.6)"/><ellipse cx="20.6" cy="20.5" rx="3.4" ry="1.3" transform="rotate(-83 20.6 20.5)"/><ellipse cx="62.9" cy="85.6" rx="5.0" ry="1.9" transform="rotate(-50 62.9 85.6)"/><ellipse cx="64.1" cy="90.0" rx="5.0" ry="1.9" transform="rotate(20 64.1 90.0)"/><ellipse cx="70.5" cy="81.9" rx="4.8" ry="1.8" transform="rotate(-63 70.5 81.9)"/><ellipse cx="72.6" cy="85.8" rx="4.8" ry="1.8" transform="rotate(7 72.6 85.8)"/><ellipse cx="77.1" cy="76.6" rx="4.6" ry="1.8" transform="rotate(-76 77.1 76.6)"/><ellipse cx="79.9" cy="79.8" rx="4.6" ry="1.8" transform="rotate(-6 79.9 79.8)"/><ellipse cx="82.4" cy="69.9" rx="4.5" ry="1.7" transform="rotate(-89 82.4 69.9)"/><ellipse cx="85.7" cy="72.3" rx="4.5" ry="1.7" transform="rotate(-19 85.7 72.3)"/><ellipse cx="86.1" cy="62.3" rx="4.3" ry="1.6" transform="rotate(-102 86.1 62.3)"/><ellipse cx="89.7" cy="63.8" rx="4.3" ry="1.6" transform="rotate(-32 89.7 63.8)"/><ellipse cx="88.0" cy="54.0" rx="4.1" ry="1.6" transform="rotate(-115 88.0 54.0)"/><ellipse cx="91.7" cy="54.6" rx="4.1" ry="1.6" transform="rotate(-45 91.7 54.6)"/><ellipse cx="88.0" cy="45.4" rx="4.0" ry="1.5" transform="rotate(-128 88.0 45.4)"/><ellipse cx="91.6" cy="45.2" rx="4.0" ry="1.5" transform="rotate(-58 91.6 45.2)"/><ellipse cx="86.1" cy="37.1" rx="3.8" ry="1.4" transform="rotate(-141 86.1 37.1)"/><ellipse cx="89.4" cy="36.1" rx="3.8" ry="1.4" transform="rotate(-71 89.4 36.1)"/><ellipse cx="82.4" cy="29.3" rx="3.6" ry="1.4" transform="rotate(-154 82.4 29.3)"/><ellipse cx="85.3" cy="27.7" rx="3.6" ry="1.4" transform="rotate(-84 85.3 27.7)"/><ellipse cx="77.1" cy="22.6" rx="3.4" ry="1.3" transform="rotate(-167 77.1 22.6)"/><ellipse cx="79.4" cy="20.5" rx="3.4" ry="1.3" transform="rotate(-97 79.4 20.5)"/></g></svg>`;
 const STARS = { honor: '★★★★', goat: '★★★', icon: '★★★', hero: '★★', inform: '★★', boot: '★★', shame: '☆', bday: '★', fire: '★★', gold: '★' };
-const WATERMARK = { honor: '🎖️', boot: '👟', shame: '🤡', bday: '🎉', fire: '🔥' };
+const WATERMARK = { boot: '👟', shame: '🤡', bday: '🎉', fire: '🔥' };
 function playerCard(u, { link = true, big = false } = {}) {
-  const { s, tier, ovr, pos, rate, badges, streak } = cardInfo(u.id);
+  const { s, tier, ovr, pos, rate, badges, streak, capped } = cardInfo(u.id);
   const T = CARD_TYPES[tier];
   const tagTxt = tier === 'fire' ? `ON FIRE · ${streak}` : T.tag;
   const nm = dname(u);
@@ -203,10 +210,10 @@ function playerCard(u, { link = true, big = false } = {}) {
   const tag = link ? 'a' : 'div';
   return `<${tag} class="fut fut-${tier}${big ? ' fut-big' : ''}"${link ? ` href="#/spieler/${u.id}"` : ''} data-uid="${u.id}" title="${esc(nm)} – ${T.name}${badges.length ? ' + ' + badges.map(b => CARD_TYPES[b].name).join(', ') : ''}">
     <div class="fut-frame"><div class="fut-in">
-      <div class="fut-bg"></div><div class="fut-rays"></div>${WATERMARK[tier] ? `<div class="fut-wm">${WATERMARK[tier]}</div>` : ''}${tier === 'fire' ? '<div class="fut-flames"></div>' : ''}${['gold', 'shame'].includes(tier) ? '' : '<div class="fut-sparks"></div>'}${tier === 'inform' ? '<div class="fut-shards"></div>' : ''}
+      <div class="fut-bg"></div><div class="fut-rays"></div>${WATERMARK[tier] ? `<div class="fut-wm">${WATERMARK[tier]}</div>` : ''}${tier === 'fire' ? '<div class="fut-flames"></div>' : ''}${['gold', 'shame'].includes(tier) ? '' : '<div class="fut-sparks"></div>'}${tier === 'inform' ? '<div class="fut-shards"></div>' : ''}${tier === 'honor' ? `<div class="fut-aurora"></div><div class="fut-laurel">${LAUREL}</div>` : ''}
       ${tier === 'goat' ? `<div class="fut-crown">${CROWN}</div>` : tagTxt ? `<div class="fut-tag">${tagTxt}</div>` : ''}
       <div class="fut-photo">${photo}</div>
-      <div class="fut-l"><b class="fut-ovr">${ovr}</b><span class="fut-pos">${pos}</span><i class="fut-sep"></i>
+      <div class="fut-l"><b class="fut-ovr${ovr >= 100 ? ' x3' : ''}"${capped ? ' title="Maximum ohne Cup-Sieg erreicht"' : ''}>${ovr}${capped ? '<i class="fut-lock">🔒</i>' : ''}</b><span class="fut-pos">${pos}</span><i class="fut-sep"></i>
         <span class="fut-tr${s.titles ? '' : ' none'}" title="${s.titles} Turniersiege"><i class="fut-cup"></i><small>${s.titles}</small></span></div>
       <div class="fut-name">${esc(nm)}${isBirthday(u.birthdate) ? ' 🎂' : ''}</div>
       <div class="fut-stats"><div class="fut-col">${st.slice(0, 3).map(stat).join('')}</div><i></i><div class="fut-col">${st.slice(3).map(stat).join('')}</div></div>
@@ -220,24 +227,21 @@ function cardLegendHTML() {
     <p class="hint">Jeder hat genau eine Karte – die seltenste, die er gerade verdient. Weitere Titel erscheinen als kleine Abzeichen auf der Karte.</p>
     <div class="cl-list">${[...CARD_ORDER, 'gold', 'honor'].map((k, i) => { const T = CARD_TYPES[k]; return `<div class="cl-row">
       <span class="cl-sw fut-${k}"><i>${T.emoji}</i></span><div><b>${T.manual ? '' : i + 1 + '. '}${T.name}</b>${T.count ? `<small>${T.count}</small>` : ''}<span>${T.desc}</span></div></div>`; }).join('')}</div></details>
-  <details class="card-legend"><summary>📈 So steigst du in der Wertung auf</summary>
-    <p class="hint">Die große Zahl oben links auf der Karte ist deine <b>Wertung</b> (max. 99). Sie wird nach jedem Spiel automatisch neu berechnet – sie kann also steigen, aber auch wieder fallen.</p>
+  <details class="card-legend"><summary>📈 So steigst du in der Elo auf</summary>
+    <p class="hint">Die große Zahl oben links auf der Karte ist deine <b>Elo</b>. Sie <b>sammelt sich dauerhaft an</b> und fällt nie – jedes Spiel und jedes Turnier bringt dich weiter nach oben.</p>
     <div class="ovr-tbl">
-      <div><span>Startwert</span><b>58</b></div>
-      <div><span>Siegquote <small>(100 % Siege = +22)</small></span><b>bis +22</b></div>
-      <div><span>Gespielte Spiele <small>(+0,3 pro Spiel, bis 40 Spiele)</small></span><b>bis +12</b></div>
-      <div><span>🏆 Turniersieg</span><b>+4</b></div>
-      <div><span>🥈 2. Platz</span><b>+2</b></div>
-      <div><span>🥉 3. Platz</span><b>+1</b></div>
-      <div><span>🔥 On Fire <small>(3+ Siege in Folge)</small></span><b>+3</b></div>
-      <div class="ovr-min"><span>⚡ Inform-Karte</span><b>mind. 82</b></div>
-      <div class="ovr-min"><span>⚔️ Hero-Karte</span><b>mind. 84</b></div>
-      <div class="ovr-min"><span>🏛️ Icon-Karte</span><b>mind. 87</b></div>
-      <div class="ovr-min"><span>👑 GOAT-Karte</span><b>mind. 90</b></div>
+      <div><span>Startwert</span><b>${ELO.base}</b></div>
+      <div><span>✅ Sieg</span><b>+${ELO.win}</b></div>
+      <div><span>🤝 Unentschieden</span><b>+0,5</b></div>
+      <div><span>🎮 Turnier gespielt</span><b>+${ELO.tour}</b></div>
+      <div><span>🥉 3. Platz</span><b>+${ELO.third}</b></div>
+      <div><span>🥈 2. Platz</span><b>+${ELO.second}</b></div>
+      <div><span>🏆 Goatcup-Sieg</span><b>+${ELO.title}</b></div>
     </div>
-    <p class="hint"><b>Beispiel:</b> 20 Spiele, 12 Siege (60 %), 1 Turniersieg → 58 + 13 + 6 + 4 = <b>81</b>.</p>
+    <div class="elo-cap"><b>🔒 Die 99er-Grenze</b><span>Ohne Goatcup-Sieg ist bei <b>99</b> Schluss. Erst wer einmal einen Cup gewinnt, wird <b>Icon</b> und kann über 99 hinaus leveln – für immer. In der <b>Ruhmeshalle</b> stehen alle Sieger nebeneinander, sortiert nach Elo.</span></div>
+    <p class="hint"><b>Beispiel:</b> 12 Siege, 2 Unentschieden, 3 Turniere, 1× Zweiter → 60 + 12 + 1 + 3 + 5 = <b>81</b>.</p>
     <h3 class="sub-h">Position</h3>
-    <p class="hint">Die Position unter der Wertung richtet sich nach deinen <b>Toren pro Spiel</b>:</p>
+    <p class="hint">Die Position unter der Elo richtet sich nach deinen <b>Toren pro Spiel</b>:</p>
     <div class="ovr-tbl pos">
       <div><span><b>ST</b> Stürmer</span><b>ab 2,5</b></div>
       <div><span><b>ZOM</b> Zentr. off. Mittelfeld</span><b>ab 1,8</b></div>
@@ -605,8 +609,14 @@ function pageSpieler() {
   const rk = ranking();
   let h = `<div class="page-head"><h1>Spieler</h1>${isAdmin() ? '<button class="btn sm" id="add-guest">+ Spieler</button>' : ''}</div>`;
   if (rk.length) h += section('Hall of Fame', hallOfFameHTML());
+  const byElo = (a, b) => eloOf(b.u.id).raw - eloOf(a.u.id).raw || b.s.titles - a.s.titles || dname(a.u).localeCompare(dname(b.u));
+  const legends = rk.filter(x => x.s.titles > 0).sort(byElo), golds = rk.filter(x => !x.s.titles).sort(byElo);
+  const slot = (x, i) => `<div class="fut-slot"><span class="fut-rank${i < 3 ? ' r' + (i + 1) : ''}">#${i + 1}</span>${playerCard(x.u)}</div>`;
   h += rk.length ? `${cardLegendHTML()}
-    <div class="futgrid">${rk.map(({ u }) => playerCard(u)).join('')}</div>`
+    ${legends.length ? `<section class="legends"><div class="legends-h"><h2>🏛️ Ruhmeshalle</h2><p>Alle Goatcup-Sieger – ihre Elo ist nach oben offen. Wer hier ganz vorne steht, ist der Beste von allen.</p></div>
+      <div class="futgrid">${legends.map(slot).join('')}</div></section>` : ''}
+    ${golds.length ? `<section class="golds"><div class="legends-h"><h2>Herausforderer</h2><p>Noch ohne Cup-Sieg – Elo maximal <b>99</b>. Der Weg nach oben führt nur über einen Goatcup-Sieg.</p></div>
+      <div class="futgrid">${golds.map(slot).join('')}</div></section>` : ''}`
     : empty('Noch keine Spieler. Registriert euch unter „Profil“!');
   return { html: h, mount() {
     const b = document.getElementById('add-guest');

@@ -82,11 +82,18 @@ Jeder Spieler hat genau eine Karte – die seltenste, die er gerade verdient. We
 | 5 | 👟 Goldener Schuh | meiste Tore insgesamt | max. 1 |
 | 6 | 🤡 Pechvogel | meiste Niederlagen insgesamt | max. 1 |
 | 7 | 🎂 Geburtstag | hat heute Geburtstag | beliebig |
-| 8 | 🔥 On Fire | 3+ Siege in Folge (+3 Wertung) | beliebig |
+| 8 | 🔥 On Fire | 3+ Siege in Folge | beliebig |
 | 9 | 🥇 Gold | alle anderen | – |
 | – | 🎖️ Ehrenkarte | nur manuell: für Spieler, die nicht mehr mitspielen können | beliebig |
 
 **Ehrenkarte vergeben:** Spieler → „+ Spieler“ anlegen → Profil öffnen → „Bearbeiten“ (Foto) → „📊 Statistik & Karte“: Turniersiege usw. eintragen und als Karte „🎖️ Ehrenkarte“ wählen. Ehrenspieler tauchen beim Start eines neuen Turniers nicht in der Spielerauswahl auf (beim Nachtragen schon).
+
+## Elo & Ruhmeshalle
+Die Zahl oben links auf der Karte ist die **Elo**. Sie sammelt sich dauerhaft an und fällt nie:
+Start 60 · Sieg +1 · Unentschieden +0,5 · Turnier gespielt +1 · 3. Platz +3 · 2. Platz +5 · Goatcup-Sieg +10.
+Ohne Cup-Sieg ist bei **99** Schluss (🔒). Wer einen Goatcup gewinnt, kann unbegrenzt weiter leveln.
+Unter **Spieler** stehen alle Sieger in der **Ruhmeshalle** nach Elo sortiert (#1 = Bester von allen), darunter die **Herausforderer**.
+Die Werte (Startwert, Punkte) stehen in `js/app.js` in der Konstante `ELO` und lassen sich dort leicht ändern.
 
 Bekommt man eine neue Spezialkarte, startet beim nächsten Öffnen des eigenen Profils eine kurze Pack-Opening-Animation.
 

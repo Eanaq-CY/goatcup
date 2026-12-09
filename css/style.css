@@ -544,24 +544,32 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
   -webkit-mask-image: linear-gradient(#000 55%, transparent 75%); mask-image: linear-gradient(#000 55%, transparent 75%); }
 .fut-inform .fut-name { color: #f7d980; }
 
-/* Ehrenkarte – manuell, für Spieler die nicht mehr mitspielen */
-.fut-honor { --tx: #eef0f4; --ln: #c9ced8; --ovr: #fff; --num: #fff; --glow: rgba(220, 225, 240, .7); --holo: .45; --sd: 2.2s;
-  --ray: rgba(255, 255, 255, .07); --spark: rgba(255, 255, 255, .9); --wmo: .07; --wmb: 2.2;
-  --ovrsh: 0 0 3cqw rgba(255, 255, 255, .55); --namesh: 0 0 2.5cqw rgba(255, 255, 255, .45);
-  --cup: linear-gradient(#ffffff, #f3d677 50%, #a8822a);
-  --fr: conic-gradient(from var(--ang), #f4f5f8, #8b919c, #ffffff, #5c616b, #e4d29a, #f4f5f8);
-  --tagbg: linear-gradient(90deg, #8b919c, #ffffff, #e4d29a, #ffffff, #8b919c); --tagc: #15171c;
-  --bgc: radial-gradient(ellipse at 50% 30%, #3a3f4a 0%, #1b1e25 45%, #08090c 100%);
-  --deco: radial-gradient(circle at 18% 22%, #fff 0 .35%, transparent .5%), radial-gradient(circle at 82% 12%, #fff 0 .3%, transparent .45%),
-          radial-gradient(circle at 70% 48%, #fff 0 .25%, transparent .4%), radial-gradient(circle at 12% 58%, #fff 0 .3%, transparent .45%),
-          radial-gradient(circle at 90% 72%, #fff 0 .25%, transparent .4%), radial-gradient(circle at 35% 8%, #fff 0 .25%, transparent .4%),
-          radial-gradient(ellipse 80% 30% at 50% 100%, rgba(228, 210, 154, .22), transparent 70%);
-  --pf: grayscale(1) contrast(1.1) brightness(1.05); }
-.fut-honor .fut-frame { animation: futring 9s linear infinite; }
-.fut-honor .fut-sparks { animation-duration: 18s; opacity: .6; }
-.fut-honor .fut-photo { filter: drop-shadow(0 0 3cqw rgba(255, 255, 255, .35)); }
-.fut-honor .fut-ovr { background: linear-gradient(180deg, #ffffff 35%, #c9ced8); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.fut-honor .fut-stars { color: #e4d29a; }
+/* Ehrenkarte – manuell, für Spieler die nicht mehr mitspielen (royal-violett, Lorbeerkranz, Polarlicht) */
+.fut-honor { --tx: #fff; --ln: #e8d7ff; --ovr: #fff; --num: #fff; --glow: rgba(190, 120, 255, .85); --holo: .55; --sd: 2.2s;
+  --ray: rgba(230, 200, 255, .13); --spark: rgba(255, 240, 200, 1);
+  --ovrsh: 0 0 3.5cqw rgba(200, 140, 255, .9); --namesh: 0 0 3cqw rgba(200, 140, 255, .85);
+  --cup: linear-gradient(#fffbe8, #f3d677 50%, #b8862a);
+  --fr: conic-gradient(from var(--ang), #ffffff, #c9a6ff, #f3d677, #7b3fd1, #ffffff, #f3d677, #b78cff, #ffffff);
+  --tagbg: linear-gradient(90deg, #f3d677, #fff8dc, #f3d677); --tagc: #3a0f66;
+  --bgc: radial-gradient(ellipse at 60% 28%, #8a4fd8 0%, #5a22a3 30%, #2c0c5c 62%, #12032a 100%);
+  --deco: radial-gradient(circle at 14% 18%, #fff 0 .4%, transparent .6%), radial-gradient(circle at 86% 10%, #fff 0 .35%, transparent .55%),
+          radial-gradient(circle at 74% 50%, #fff 0 .3%, transparent .5%), radial-gradient(circle at 10% 56%, #fff 0 .35%, transparent .55%),
+          radial-gradient(circle at 92% 70%, #fff 0 .3%, transparent .5%), radial-gradient(circle at 36% 6%, #fff 0 .3%, transparent .5%),
+          repeating-radial-gradient(circle at 50% 120%, transparent 0 6%, rgba(243, 214, 119, .07) 6% 6.4%);
+  --pf: grayscale(1) contrast(1.1) brightness(1.08); }
+.fut-honor .fut-frame { animation: futring 7s linear infinite; padding: 3.2cqw; }
+.fut-honor .fut-aurora { inset: -20%; pointer-events: none; mix-blend-mode: screen; opacity: .55; filter: blur(4cqw);
+  background: linear-gradient(120deg, transparent 20%, rgba(120, 255, 220, .45) 35%, transparent 45%, rgba(255, 120, 220, .4) 60%, transparent 72%);
+  background-size: 220% 220%; animation: aurora 9s ease-in-out infinite alternate; }
+@keyframes aurora { from { background-position: 0% 30%; } to { background-position: 100% 70%; } }
+.fut-honor .fut-laurel { right: 0%; top: 4%; width: 72%; height: 50%; pointer-events: none; z-index: 1; filter: drop-shadow(0 0 1.5cqw rgba(255, 220, 140, .6)); }
+.fut-honor .fut-laurel svg { width: 100%; height: 100%; }
+.fut-honor .fut-photo { z-index: 2; filter: drop-shadow(0 0 3cqw rgba(220, 180, 255, .6)); }
+.fut-honor .fut-ovr { background: linear-gradient(180deg, #ffffff 35%, #e8d7ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fut-honor .fut-name { color: #fff8dc; }
+.fut-honor .fut-stars { color: #f3d677; text-shadow: 0 0 1.5cqw rgba(243, 214, 119, .8); }
+.fut-honor .fut-tag { box-shadow: 0 0 3cqw rgba(243, 214, 119, .7); }
+.fut-honor .fut-in::after { background: linear-gradient(100deg, transparent, rgba(255, 240, 200, .6), transparent); }
 
 /* Startseite: amtierender GOAT */
 .goat-spot { position: relative; padding: 4px 0 22px; margin-bottom: 8px; text-align: center; }
@@ -785,3 +793,25 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .ovr-tbl .ovr-min > b { color: #f3d98b; }
 .ovr-tbl.pos div > span b { display: inline-block; min-width: 40px; color: var(--text); font-family: 'Saira Condensed', sans-serif; }
 .card-legend .sub-h { margin: 14px 0 4px; font-size: 16px; }
+
+/* ---------- Elo: dreistellig, Sperre, Ruhmeshalle */
+.fut-ovr.x3 { font-size: 15cqw; letter-spacing: -.02em; }
+.fut-ovr { position: relative; }
+.fut-lock { position: absolute; right: -5cqw; top: -1.5cqw; font-style: normal; font-size: 5cqw; filter: grayscale(.2); }
+.fut-slot { position: relative; }
+.fut-rank { position: absolute; left: -2px; top: -6px; z-index: 5; font: 800 13px/1 'Saira Condensed', sans-serif; padding: 4px 7px; border-radius: 8px;
+  background: #1b1f1d; color: var(--muted); border: 1px solid var(--line); box-shadow: 0 3px 8px rgba(0, 0, 0, .5); }
+.fut-rank.r1 { background: linear-gradient(135deg, #fff1b0, #d4a83c); color: #2a1d00; border-color: #fff1b0; font-size: 15px; }
+.fut-rank.r2 { background: linear-gradient(135deg, #f4f6f8, #9aa6b2); color: #1a2028; border-color: #fff; }
+.fut-rank.r3 { background: linear-gradient(135deg, #f3c39b, #a8622c); color: #2a1200; border-color: #f3c39b; }
+.legends, .golds { margin-bottom: 18px; }
+.legends { position: relative; padding: 12px 10px 6px; border-radius: var(--r); border: 1px solid rgba(201, 164, 60, .45);
+  background: radial-gradient(ellipse at 50% 0%, rgba(243, 214, 119, .14), transparent 60%), var(--card); }
+.legends-h h2 { margin: 0 0 2px; font: 800 20px 'Saira Condensed', sans-serif; letter-spacing: .04em; }
+.legends .legends-h h2 { color: #f3d98b; }
+.legends-h p { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+.golds .legends-h { padding: 0 4px; }
+.golds .fut-rank.r1, .golds .fut-rank.r2, .golds .fut-rank.r3 { background: #1b1f1d; color: var(--muted); border-color: var(--line); font-size: 13px; }
+.elo-cap { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; margin: 0 0 10px; border-radius: 12px;
+  background: linear-gradient(135deg, rgba(243, 214, 119, .12), rgba(7, 244, 104, .06)); border: 1px solid rgba(243, 214, 119, .35); font-size: 13px; }
+.elo-cap b:first-child { font: 800 15px 'Saira Condensed', sans-serif; color: #f3d98b; }
