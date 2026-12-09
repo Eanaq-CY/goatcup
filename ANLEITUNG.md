@@ -75,14 +75,18 @@ Jeder Spieler hat genau eine Karte – die seltenste, die er gerade verdient. We
 
 | Rang | Karte | Wer | Anzahl |
 |---|---|---|---|
-| 1 | 👑 Icon | amtierender GOAT | 1 |
-| 2 | ⚔️ Hero | Vorgänger-GOAT (Sieger vor dem amtierenden GOAT) | 1 |
-| 3 | 👟 Goldener Schuh | meiste Tore insgesamt | max. 1 |
-| 4 | 🤡 Pechvogel | meiste Niederlagen insgesamt | max. 1 |
-| 5 | 🎂 Geburtstag | hat heute Geburtstag | beliebig |
-| 6 | 🔥 On Fire | 3+ Siege in Folge (+3 Wertung) | beliebig |
-| 7 | 🥈 Finalist | Zweiter des letzten Turniers | 1 |
-| 8 | 🥇 Gold | alle anderen | – |
+| 1 | 👑 GOAT (blau) | amtierender GOAT – Sieger des letzten Goatcups, bis jemand anderes gewinnt | 1 |
+| 2 | 🏛️ Icon | hat schon mal einen Goatcup gewonnen (wird bei erneutem Sieg wieder GOAT) | beliebig |
+| 3 | ⚔️ Hero | 2. Platz im letzten Goatcup | 1 |
+| 4 | ⚡ Inform (schwarz/gold) | 3. Platz im letzten Goatcup | 1–2 |
+| 5 | 👟 Goldener Schuh | meiste Tore insgesamt | max. 1 |
+| 6 | 🤡 Pechvogel | meiste Niederlagen insgesamt | max. 1 |
+| 7 | 🎂 Geburtstag | hat heute Geburtstag | beliebig |
+| 8 | 🔥 On Fire | 3+ Siege in Folge (+3 Wertung) | beliebig |
+| 9 | 🥇 Gold | alle anderen | – |
+| – | 🎖️ Ehrenkarte | nur manuell: für Spieler, die nicht mehr mitspielen können | beliebig |
+
+**Ehrenkarte vergeben:** Spieler → „+ Spieler“ anlegen → Profil öffnen → „Bearbeiten“ (Foto) → „📊 Statistik & Karte“: Turniersiege usw. eintragen und als Karte „🎖️ Ehrenkarte“ wählen. Ehrenspieler tauchen beim Start eines neuen Turniers nicht in der Spielerauswahl auf (beim Nachtragen schon).
 
 Bekommt man eine neue Spezialkarte, startet beim nächsten Öffnen des eigenen Profils eine kurze Pack-Opening-Animation.
 

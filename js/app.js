@@ -34,14 +34,13 @@ const sortedT = () => S.tournaments.filter(isCup).sort((a, b) => b.createdAt - a
 const winnersNewest = () => S.tournaments.filter(t => isCup(t) && t.status === 'finished' && t.winner)
   .sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0)).map(t => t.winner);
 // Manuell vom Admin gesetzte Karte (users/{id}.card) hat Vorrang vor der Automatik
-const cardOverride = type => Object.values(S.users).find(u => !u.deleted && u.card === type)?.id || null;
-function championId() { return cardOverride('icon') || winnersNewest()[0] || null; }
-// Hero = Vorgänger-GOAT: der letzte Turniersieger vor dem amtierenden GOAT (immer nur einer)
-function heroId() {
-  const c = championId(), o = cardOverride('hero');
-  if (o && o !== c) return o;
-  return winnersNewest().find(id => id !== c) || null;
-}
+// Altdaten: früher bedeutete manuelles „icon“ = amtierender GOAT (ohne cardV-Kennung)
+const userCard = u => u?.card === 'icon' && !u.cardV ? 'goat' : (u?.card || null);
+const cardOverride = type => Object.values(S.users).find(u => !u.deleted && userCard(u) === type)?.id || null;
+function championId() { return cardOverride('goat') || winnersNewest()[0] || null; }
+const lastCup = () => S.tournaments.filter(t => isCup(t) && t.status === 'finished')
+  .sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0))[0] || null;
+const placedLast = p => { const t = lastCup(); return t ? Object.keys(t.placements || {}).filter(id => t.placements[id] === p) : []; };
 
 const CROWN = `<svg class="crown" viewBox="0 0 24 24" aria-label="Champion"><path d="M2 8.5l5 4 5-8 5 8 5-4-2.2 11H4.2z" fill="url(#gold)" stroke="#7a5200" stroke-width="1" stroke-linejoin="round"/><circle cx="12" cy="4" r="1.6" fill="#ffe27a"/><circle cx="2.2" cy="8.3" r="1.3" fill="#ffe27a"/><circle cx="21.8" cy="8.3" r="1.3" fill="#ffe27a"/></svg>`;
 const TROPHY = `<svg viewBox="0 0 24 24" class="trophy"><path d="M7 3h10v3h3v2a4 4 0 0 1-4 4h-.4A5 5 0 0 1 13 14.9V17h3v3H8v-3h3v-2.1A5 5 0 0 1 8.4 12H8a4 4 0 0 1-4-4V6h3zm0 5V8H6a2 2 0 0 0 1 1.7zm10 0v1.7A2 2 0 0 0 18 8z" fill="url(#gold)"/></svg>`;
@@ -136,16 +135,18 @@ function ranking() {
 // ================================================================ Spielerkarten (Goatcup-Kartensystem)
 // Rangfolge: höchste erfüllte Bedingung = Karte, alle weiteren = Abzeichen auf der Karte
 const CARD_TYPES = {
-  icon:     { name: 'Icon',            tag: '',               emoji: '👑', desc: 'Amtierender GOAT – Sieger des letzten Turniers', count: '1×' },
-  hero:     { name: 'Hero',            tag: 'HERO',           emoji: '⚔️', desc: 'Vorgänger-GOAT – der Turniersieger vor dem amtierenden GOAT', count: '1×' },
+  honor:    { name: 'Ehrenkarte',      tag: 'EHRENSPIELER',   emoji: '🎖️', desc: 'Für besondere Spieler, die nicht mehr mitspielen können – vergibt nur der Admin', count: 'manuell', manual: true },
+  goat:     { name: 'GOAT',            tag: '',               emoji: '👑', desc: 'Amtierender GOAT – Sieger des letzten Goatcups, bis jemand anderes gewinnt', count: '1×' },
+  icon:     { name: 'Icon',            tag: 'ICON',           emoji: '🏛️', desc: 'Hat schon mal einen Goatcup gewonnen (wird wieder GOAT, wenn er erneut gewinnt)', count: 'beliebig' },
+  hero:     { name: 'Hero',            tag: 'HERO',           emoji: '⚔️', desc: '2. Platz im letzten Goatcup', count: '1×' },
+  inform:   { name: 'Inform',          tag: 'INFORM',         emoji: '⚡', desc: '3. Platz im letzten Goatcup', count: '1–2×' },
   boot:     { name: 'Goldener Schuh',  tag: 'GOLDENER SCHUH', emoji: '👟', desc: 'Meiste Tore insgesamt', count: 'max. 1×' },
   shame:    { name: 'Pechvogel',       tag: 'PECHVOGEL',      emoji: '🤡', desc: 'Meiste Niederlagen insgesamt', count: 'max. 1×' },
   bday:     { name: 'Geburtstag',      tag: 'GEBURTSTAG',     emoji: '🎂', desc: 'Hat heute Geburtstag – nur für einen Tag', count: 'beliebig' },
   fire:     { name: 'On Fire',         tag: 'ON FIRE',        emoji: '🔥', desc: '3 oder mehr Siege in Folge – gibt +3 auf die Wertung', count: 'beliebig' },
-  finalist: { name: 'Finalist',        tag: 'FINALIST',       emoji: '🥈', desc: 'Zweiter des letzten Turniers (Finale verloren)', count: '1×' },
   gold:     { name: 'Gold',            tag: '',               emoji: '🥇', desc: 'Alle anderen Spieler', count: '' },
 };
-const CARD_ORDER = ['icon', 'hero', 'boot', 'shame', 'bday', 'fire', 'finalist'];
+const CARD_ORDER = ['goat', 'icon', 'hero', 'inform', 'boot', 'shame', 'bday', 'fire'];
 let CARDS = {};
 
 function winStreak(id) {
@@ -162,16 +163,17 @@ function computeCards() {
   };
   const scorer = cardOverride('boot') || leader('gf', (a, b) => st[a].played - st[b].played);   // gleich viele Tore → weniger Spiele gewinnt
   const shame = cardOverride('shame') || leader('lost', (a, b) => st[a].won - st[b].won);       // gleich viele Niederlagen → weniger Siege
-  const last = S.tournaments.filter(t => isCup(t) && t.status === 'finished').sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0))[0];
-  const finalist = cardOverride('finalist') || (last ? Object.keys(last.placements || {}).find(id => last.placements[id] === 2) : null);
-  const icon = championId(), hero = heroId(), out = {};
+  const goat = championId();
+  const hero = cardOverride('hero') || placedLast(2)[0] || null;
+  const inform = cardOverride('inform') ? [cardOverride('inform')] : placedLast(3);
+  const out = {};
   for (const id of ids) {
     const streak = winStreak(id), u = S.users[id];
-    const has = { icon: id === icon, hero: id === hero, boot: id === scorer, shame: id === shame,
-      bday: isBirthday(u.birthdate) || u.card === 'bday', fire: streak >= 3 || u.card === 'fire', finalist: id === finalist };
+    const has = { goat: id === goat, icon: id !== goat && (st[id].titles > 0 || userCard(u) === 'icon'), hero: id === hero, inform: inform.includes(id),
+      boot: id === scorer, shame: id === shame, bday: isBirthday(u.birthdate) || userCard(u) === 'bday', fire: streak >= 3 || userCard(u) === 'fire' };
     const all = CARD_ORDER.filter(k => has[k]);
-    const type = u.card && CARD_TYPES[u.card] ? u.card : (all[0] || 'gold');
-    out[id] = { type, badges: all.filter(k => k !== type), streak, manual: !!u.card };
+    const type = userCard(u) && CARD_TYPES[userCard(u)] ? userCard(u) : (all[0] || 'gold');
+    out[id] = { type, badges: all.filter(k => k !== type), streak, manual: !!userCard(u) };
   }
   return out;
 }
@@ -182,15 +184,14 @@ function cardInfo(id) {
   const rate = s.played ? Math.min(1, s.won / s.played) : 0;
   let ovr = Math.round(58 + rate * 22 + Math.min(s.played, 40) * 0.3 + s.titles * 4 + s.second * 2 + s.third);
   if (tier === 'fire' || c.badges.includes('fire')) ovr += 3;
-  if (tier === 'hero') ovr = Math.max(ovr, 84);
-  if (tier === 'icon') ovr = Math.max(ovr, 90);
+  ovr = Math.max(ovr, { honor: 90, goat: 90, icon: 87, hero: 84, inform: 82 }[tier] || 0);
   ovr = Math.min(99, ovr);
   const gpg = s.played ? s.gf / s.played : 0;
   const pos = !s.played ? 'NEU' : gpg >= 2.5 ? 'ST' : gpg >= 1.8 ? 'ZOM' : gpg >= 1.2 ? 'ZM' : gpg >= 0.7 ? 'ZDM' : 'IV';
   return { s, tier, ovr, pos, rate: Math.round(rate * 100), badges: c.badges, streak: c.streak };
 }
-const STARS = { icon: '★★★', hero: '★★', boot: '★★', shame: '☆', bday: '★', fire: '★★', finalist: '★', gold: '★' };
-const WATERMARK = { boot: '👟', shame: '🤡', bday: '🎉', fire: '🔥' };
+const STARS = { honor: '★★★★', goat: '★★★', icon: '★★★', hero: '★★', inform: '★★', boot: '★★', shame: '☆', bday: '★', fire: '★★', gold: '★' };
+const WATERMARK = { honor: '🎖️', boot: '👟', shame: '🤡', bday: '🎉', fire: '🔥' };
 function playerCard(u, { link = true, big = false } = {}) {
   const { s, tier, ovr, pos, rate, badges, streak } = cardInfo(u.id);
   const T = CARD_TYPES[tier];
@@ -202,8 +203,8 @@ function playerCard(u, { link = true, big = false } = {}) {
   const tag = link ? 'a' : 'div';
   return `<${tag} class="fut fut-${tier}${big ? ' fut-big' : ''}"${link ? ` href="#/spieler/${u.id}"` : ''} data-uid="${u.id}" title="${esc(nm)} – ${T.name}${badges.length ? ' + ' + badges.map(b => CARD_TYPES[b].name).join(', ') : ''}">
     <div class="fut-frame"><div class="fut-in">
-      <div class="fut-bg"></div><div class="fut-rays"></div>${WATERMARK[tier] ? `<div class="fut-wm">${WATERMARK[tier]}</div>` : ''}${tier === 'fire' ? '<div class="fut-flames"></div>' : ''}${['gold', 'finalist', 'shame'].includes(tier) ? '' : '<div class="fut-sparks"></div>'}
-      ${tier === 'icon' ? `<div class="fut-crown">${CROWN}</div>` : tagTxt ? `<div class="fut-tag">${tagTxt}</div>` : ''}
+      <div class="fut-bg"></div><div class="fut-rays"></div>${WATERMARK[tier] ? `<div class="fut-wm">${WATERMARK[tier]}</div>` : ''}${tier === 'fire' ? '<div class="fut-flames"></div>' : ''}${['gold', 'shame'].includes(tier) ? '' : '<div class="fut-sparks"></div>'}${tier === 'inform' ? '<div class="fut-shards"></div>' : ''}
+      ${tier === 'goat' ? `<div class="fut-crown">${CROWN}</div>` : tagTxt ? `<div class="fut-tag">${tagTxt}</div>` : ''}
       <div class="fut-photo">${photo}</div>
       <div class="fut-l"><b class="fut-ovr">${ovr}</b><span class="fut-pos">${pos}</span><i class="fut-sep"></i>
         <span class="fut-tr${s.titles ? '' : ' none'}" title="${s.titles} Turniersiege"><i class="fut-cup"></i><small>${s.titles}</small></span></div>
@@ -217,8 +218,8 @@ function playerCard(u, { link = true, big = false } = {}) {
 function cardLegendHTML() {
   return `<details class="card-legend"><summary>🃏 Kartentypen erklärt</summary>
     <p class="hint">Jeder hat genau eine Karte – die seltenste, die er gerade verdient. Weitere Titel erscheinen als kleine Abzeichen auf der Karte.</p>
-    <div class="cl-list">${[...CARD_ORDER, 'gold'].map((k, i) => { const T = CARD_TYPES[k]; return `<div class="cl-row">
-      <span class="cl-sw fut-${k}"><i>${T.emoji}</i></span><div><b>${i + 1}. ${T.name}</b>${T.count ? `<small>${T.count}</small>` : ''}<span>${T.desc}</span></div></div>`; }).join('')}</div></details>
+    <div class="cl-list">${[...CARD_ORDER, 'gold', 'honor'].map((k, i) => { const T = CARD_TYPES[k]; return `<div class="cl-row">
+      <span class="cl-sw fut-${k}"><i>${T.emoji}</i></span><div><b>${T.manual ? '' : i + 1 + '. '}${T.name}</b>${T.count ? `<small>${T.count}</small>` : ''}<span>${T.desc}</span></div></div>`; }).join('')}</div></details>
   <details class="card-legend"><summary>📈 So steigst du in der Wertung auf</summary>
     <p class="hint">Die große Zahl oben links auf der Karte ist deine <b>Wertung</b> (max. 99). Sie wird nach jedem Spiel automatisch neu berechnet – sie kann also steigen, aber auch wieder fallen.</p>
     <div class="ovr-tbl">
@@ -229,8 +230,10 @@ function cardLegendHTML() {
       <div><span>🥈 2. Platz</span><b>+2</b></div>
       <div><span>🥉 3. Platz</span><b>+1</b></div>
       <div><span>🔥 On Fire <small>(3+ Siege in Folge)</small></span><b>+3</b></div>
+      <div class="ovr-min"><span>⚡ Inform-Karte</span><b>mind. 82</b></div>
       <div class="ovr-min"><span>⚔️ Hero-Karte</span><b>mind. 84</b></div>
-      <div class="ovr-min"><span>👑 Icon-Karte</span><b>mind. 90</b></div>
+      <div class="ovr-min"><span>🏛️ Icon-Karte</span><b>mind. 87</b></div>
+      <div class="ovr-min"><span>👑 GOAT-Karte</span><b>mind. 90</b></div>
     </div>
     <p class="hint"><b>Beispiel:</b> 20 Spiele, 12 Siege (60 %), 1 Turniersieg → 58 + 13 + 6 + 4 = <b>81</b>.</p>
     <h3 class="sub-h">Position</h3>
@@ -641,7 +644,7 @@ function pageSpielerDetail(id) {
   if (isAdmin()) h += section('Admin', `<div class="btn-row"><button class="btn ghost" id="stat-p">📊 Statistik &amp; Karte</button>${u.username && !isSuper(id) ? `<button class="btn ghost" id="adm-p">${u.admin ? '⬇️ Admin-Rechte entziehen' : '👑 Zum Admin machen'}</button>` : ''}
     ${isSuper(id) ? '' : '<button class="btn danger" id="del-p">🗑️ Spieler löschen</button>'}</div>
     ${s.adjusted ? '<p class="hint">✏️ Die Statistik dieses Spielers wurde von einem Admin angepasst.</p>' : ''}
-    ${u.card ? `<p class="hint">🃏 Karte manuell gesetzt: ${CARD_TYPES[u.card]?.emoji || ''} ${CARD_TYPES[u.card]?.name || u.card}</p>` : ''}
+    ${userCard(u) ? `<p class="hint">🃏 Karte manuell gesetzt: ${CARD_TYPES[userCard(u)]?.emoji || ''} ${CARD_TYPES[userCard(u)]?.name || userCard(u)}</p>` : ''}
     ${u.username ? '' : '<p class="hint">Gastspieler haben kein Konto und können daher kein Admin werden.</p>'}`);
   return { html: h, mount() {
     const e = document.getElementById('edit-p'); if (e) e.onclick = () => openProfileEditor(u);
@@ -770,7 +773,7 @@ function openProfileEditor(u) {
 const NT = { kind: 'live', sel: [], name: '', third: true, mode: 'random', format: 'groups', groups: 2, advance: 2, double: 0, date: '', places: {} };
 function pageNeu() {
   if (!isAdmin()) return empty('Nur Admins können Turniere starten.', '<a class="btn" href="#/profil">Anmelden</a>');
-  const users = Object.values(S.users).sort((a, b) => dname(a).localeCompare(dname(b)));
+  const users = Object.values(S.users).filter(u => NT.kind === 'past' || userCard(u) !== 'honor').sort((a, b) => dname(a).localeCompare(dname(b)));
   NT.sel = NT.sel.filter(id => S.users[id]);
   if (!NT.name) NT.name = `Goatcup #${sortedT().length + 1}`;
   const n = NT.sel.length, past = NT.kind === 'past';
@@ -1025,21 +1028,21 @@ function openSingleEditor() {
 
 function openStatsEditor(u) {
   const base = rawStat(u.id), cur = statOf(u.id);
-  const UNIQUE = ['icon', 'hero', 'boot', 'shame', 'finalist'];
+  const UNIQUE = ['goat', 'hero', 'inform', 'boot', 'shame'];
   const autoNow = CARDS[u.id]?.manual ? null : CARDS[u.id]?.type;
-  const cardOpts = ['icon', 'hero', 'boot', 'shame', 'fire', 'finalist', 'bday', 'gold'].map(k => {
-    const T = CARD_TYPES[k], holder = UNIQUE.includes(k) ? Object.values(S.users).find(x => x.card === k && x.id !== u.id) : null;
-    return `<option value="${k}"${u.card === k ? ' selected' : ''}>${T.emoji} ${T.name}${k === 'icon' ? ' – amtierender GOAT' : k === 'hero' ? ' – Vorgänger-GOAT' : ''}${holder ? ` (aktuell: ${esc(dname(holder))})` : ''}</option>`;
+  const cardOpts = ['goat', 'icon', 'hero', 'inform', 'boot', 'shame', 'fire', 'bday', 'gold', 'honor'].map(k => {
+    const T = CARD_TYPES[k], holder = UNIQUE.includes(k) ? Object.values(S.users).find(x => userCard(x) === k && x.id !== u.id) : null;
+    return `<option value="${k}"${userCard(u) === k ? ' selected' : ''}>${T.emoji} ${T.name}${k === 'goat' ? ' – amtierender GOAT' : k === 'icon' ? ' – Ex-Sieger' : k === 'hero' ? ' – 2. Platz' : k === 'inform' ? ' – 3. Platz' : k === 'honor' ? ' – nimmt nicht mehr teil' : ''}${holder ? ` (aktuell: ${esc(dname(holder))})` : ''}</option>`;
   }).join('');
   showModal(`<h2>📊 Statistik &amp; Karte</h2>
     <div class="se-card">
       <label class="field"><span>Karte & Status</span><select id="se-card">
         <option value="">⚙️ Automatisch${autoNow ? ` (gerade: ${CARD_TYPES[autoNow].name})` : ''}</option>${cardOpts}</select></label>
-      <p class="hint">👑 <b>Icon</b> macht den Spieler zum <b>amtierenden GOAT</b> (Krone, Startseite). Icon, Hero, Goldener Schuh, Pechvogel und Finalist gibt es nur einmal – hatte sie vorher jemand anderes manuell, wird er auf Automatisch gesetzt.</p>
+      <p class="hint">👑 <b>GOAT</b> macht den Spieler zum <b>amtierenden GOAT</b> (blaue Karte, Krone, Startseite). GOAT, Hero, Inform, Goldener Schuh und Pechvogel gibt es nur einmal – hatte sie vorher jemand anderes manuell, wird er auf Automatisch gesetzt. Tipp: Wer unter „Turniersiege“ mind. 1 hat, bekommt automatisch die Icon-Karte.</p>
     </div>
     <p class="hint">${esc(dname(u))}: Trage die <b>Gesamtwerte</b> ein, z. B. auch Titel und Spiele aus der Zeit vor der Webseite. Die Werte aus den Turnieren hier zählen weiter automatisch mit – gespeichert wird nur die Korrektur.</p>
     <div class="stat-edit">${ADJ.map(([k, l]) => `<label class="field"><span>${l}<small>auto: ${base[k]}</small></span><input type="number" inputmode="numeric" min="0" data-adj="${k}" value="${cur[k]}"></label>`).join('')}</div>
-    <div class="btn-row"><button class="btn" id="se-save">Speichern</button>${u.adj || u.card ? '<button class="btn ghost danger" id="se-reset">↺ Alles auf automatisch</button>' : ''}</div>`, root => {
+    <div class="btn-row"><button class="btn" id="se-save">Speichern</button>${u.adj || userCard(u) ? '<button class="btn ghost danger" id="se-reset">↺ Alles auf automatisch</button>' : ''}</div>`, root => {
     root.querySelector('#se-save').onclick = async () => {
       const adj = {};
       root.querySelectorAll('[data-adj]').forEach(i => {
@@ -1048,15 +1051,15 @@ function openStatsEditor(u) {
       });
       const card = root.querySelector('#se-card').value || null;
       const ok = await run(async () => {
-        if (card && UNIQUE.includes(card)) for (const x of Object.values(S.users)) if (x.id !== u.id && x.card === card) await db.updateUser(x.id, { card: null });
-        await db.updateUser(u.id, { adj: Object.keys(adj).length ? adj : null, card });
+        if (card && UNIQUE.includes(card)) for (const x of Object.values(S.users)) if (x.id !== u.id && userCard(x) === card) await db.updateUser(x.id, { card: null });
+        await db.updateUser(u.id, { adj: Object.keys(adj).length ? adj : null, card, cardV: 2 });
       }, 'Gespeichert');
       if (ok) closeModal();
     };
     const r = root.querySelector('#se-reset');
     if (r) r.onclick = async () => {
       if (!confirm('Alle manuellen Korrekturen und die manuelle Karte entfernen? Danach zählen nur noch die echten Turnier-Ergebnisse.')) return;
-      if (await run(() => db.updateUser(u.id, { adj: null, card: null }), 'Zurückgesetzt')) closeModal();
+      if (await run(() => db.updateUser(u.id, { adj: null, card: null, cardV: 2 }), 'Zurückgesetzt')) closeModal();
     };
   });
 }

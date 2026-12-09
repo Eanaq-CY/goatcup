@@ -387,6 +387,7 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .fut-legend span { padding: 1px 8px; border-radius: 6px; font-weight: 700; font-size: 12px; }
 .lg-gold { background: linear-gradient(135deg, #f7e7a1, #c9a43c); color: #3b2c05; }
 .lg-hero { background: linear-gradient(135deg, #4a2414, #120805); color: #f3d98b; border: 1px solid #c9a43c; }
+.lg-goat { background: linear-gradient(135deg, #2d7dff, #061a5c); color: #eaf4ff; border: 1px solid #7cc4ff; }
 .lg-icon { background: linear-gradient(135deg, #fbf9f3, #e6dcc3); color: #6e5a26; border: 1px solid #c9a43c; }
 
 .fut {
@@ -432,7 +433,7 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .fut-tr.none { opacity: .4; }
 .fut-cup { width: 15cqw; height: 17.5cqw; background: var(--cup, var(--ln)); filter: drop-shadow(0 .4cqw .6cqw rgba(0, 0, 0, .25));
   -webkit-mask: url(../img/logo.svg) center / contain no-repeat; mask: url(../img/logo.svg) center / contain no-repeat; }
-.fut-hero, .fut-boot, .fut-fire { --cup: linear-gradient(#ffe9a3, #c9962e); }
+.fut-hero, .fut-boot, .fut-fire, .fut-inform { --cup: linear-gradient(#ffe9a3, #c9962e); }
 .fut-icon { --cup: linear-gradient(#e9cd78, #8a6513); }
 .fut-club { width: 12cqw; height: 14cqw; background: var(--club, var(--ln));
   -webkit-mask: url(../img/logo.svg) center / contain no-repeat; mask: url(../img/logo.svg) center / contain no-repeat; }
@@ -467,7 +468,8 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .fut-holo { inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s; mix-blend-mode: color-dodge;
   background: linear-gradient(115deg, transparent 25%, rgba(255, 70, 190, .55) 38%, rgba(70, 255, 230, .55) 48%, rgba(255, 240, 80, .5) 58%, transparent 72%);
   background-size: 260% 260%; background-position: var(--mx, 50%) var(--my, 50%); }
-.fut-hero:hover .fut-holo, .fut-hero.tilt .fut-holo, .fut-icon:hover .fut-holo, .fut-icon.tilt .fut-holo { opacity: var(--holo, .5); }
+.fut-hero:hover .fut-holo, .fut-hero.tilt .fut-holo, .fut-icon:hover .fut-holo, .fut-icon.tilt .fut-holo,
+.fut-goat:hover .fut-holo, .fut-goat.tilt .fut-holo, .fut-honor:hover .fut-holo, .fut-honor.tilt .fut-holo, .fut-inform:hover .fut-holo, .fut-inform.tilt .fut-holo { opacity: var(--holo, .5); }
 .fut-gold .fut-holo { display: none; }
 .fut-shine { inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; mix-blend-mode: soft-light;
   background: radial-gradient(circle at var(--mx, 50%) var(--my, 20%), rgba(255, 255, 255, .95), transparent 45%); }
@@ -485,7 +487,7 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
   --deco: repeating-linear-gradient(118deg, transparent 0 22%, rgba(255, 255, 255, .22) 22% 24%, transparent 24% 40%),
           radial-gradient(ellipse at 80% 15%, rgba(255, 255, 255, .5), transparent 55%); }
 
-/* Hero – hat schon Turniere gewonnen */
+/* Hero – 2. Platz im letzten Goatcup */
 .fut-hero { --tx: #f6e7bd; --ln: #d9b45a; --ovr: #ffe08a; --num: #fff3cf; --glow: rgba(255, 196, 80, .6); --holo: .5; --sd: 1.5s;
   --ray: rgba(255, 190, 90, .16); --spark: rgba(255, 215, 120, .95);
   --ovrsh: 0 0 3cqw rgba(255, 190, 70, .65); --namesh: 0 0 2.5cqw rgba(255, 190, 70, .45);
@@ -495,7 +497,7 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .fut-hero .fut-frame { animation: futring 6s linear infinite; }
 .fut-hero .fut-photo img { filter: saturate(1.1) contrast(1.05); }
 
-/* Icon – amtierender GOAT */
+/* Icon – hat schon mal einen Goatcup gewonnen */
 .fut-icon { --tx: #6a5524; --ln: #a88a42; --num: #594517; --glow: rgba(255, 236, 170, .8); --holo: .55; --sd: .5s;
   --ray: rgba(201, 164, 60, .16); --spark: rgba(255, 225, 140, .9);
   --fr: conic-gradient(from var(--ang), #fffbe6, #e9cd78, #a8822a, #fff1b8, #c49a35, #fffbe6, #d9b45a, #fffbe6);
@@ -508,6 +510,58 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .fut-icon .fut-ovr { font-weight: 700; background: linear-gradient(180deg, #c9a447, #6a5524); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .fut-icon .fut-sparks { mix-blend-mode: multiply; opacity: .5; }
 @keyframes futring { to { --ang: 360deg; } }
+
+/* GOAT – amtierender Sieger (blau) */
+.fut-goat { --tx: #eaf4ff; --ln: #7cc4ff; --ovr: #fff; --num: #fff; --glow: rgba(60, 160, 255, .85); --holo: .6; --sd: .4s;
+  --ray: rgba(120, 200, 255, .16); --spark: rgba(190, 235, 255, 1);
+  --ovrsh: 0 0 3.5cqw rgba(70, 170, 255, .9); --namesh: 0 0 3cqw rgba(70, 170, 255, .8);
+  --cup: linear-gradient(#ffffff, #8fd0ff 45%, #2f7bff);
+  --fr: conic-gradient(from var(--ang), #0a2a8a, #9ee2ff, #1f6bff, #e8f7ff, #0b3fb3, #6fd0ff, #0a2a8a);
+  --tagbg: linear-gradient(90deg, #1f6bff, #9ee2ff, #1f6bff); --tagc: #031540;
+  --bgc: radial-gradient(ellipse at 70% 18%, #2d7dff 0%, #0f3fb8 32%, #061a5c 66%, #020822 100%);
+  --deco: linear-gradient(122deg, transparent 30%, rgba(160, 225, 255, .35) 30.6%, transparent 31.6%, transparent 56%, rgba(160, 225, 255, .22) 56.5%, transparent 57.5%),
+          linear-gradient(58deg, transparent 62%, rgba(160, 225, 255, .25) 62.5%, transparent 63.4%),
+          radial-gradient(ellipse 70% 40% at 50% 100%, rgba(80, 200, 255, .35), transparent 70%),
+          repeating-linear-gradient(90deg, transparent 0 4%, rgba(160, 225, 255, .05) 4% 4.4%); }
+.fut-goat .fut-frame { animation: futring 3.5s linear infinite; }
+.fut-goat .fut-ovr { background: linear-gradient(180deg, #ffffff 30%, #8fd0ff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 2cqw rgba(70, 170, 255, .9)); }
+.fut-goat .fut-in::after { background: linear-gradient(100deg, transparent, rgba(190, 235, 255, .7), transparent); }
+.fut-goat .fut-crown .crown { filter: drop-shadow(0 0 2cqw rgba(120, 200, 255, .9)); }
+
+/* Inform – 3. Platz im letzten Goatcup (schwarz/gold) */
+.fut-inform { --tx: #f5d77e; --ln: #d4a83c; --ovr: #f7d980; --num: #f7d980; --glow: rgba(240, 190, 70, .6); --holo: .35; --sd: 1.8s;
+  --ray: rgba(255, 210, 110, .08); --spark: rgba(255, 215, 120, .9);
+  --fr: linear-gradient(150deg, #fff0b0 0%, #d4a83c 25%, #6b4a0e 50%, #f3d677 75%, #9c7218 100%);
+  --tagbg: linear-gradient(90deg, #9c7218, #f3d677, #9c7218); --tagc: #120c02;
+  --bgc: linear-gradient(170deg, #1d1d1f 0%, #0c0c0d 60%, #050505 100%);
+  --deco: linear-gradient(152deg, transparent 52%, rgba(240, 200, 100, .9) 52.4%, #b8862a 55%, rgba(120, 80, 10, .6) 57.4%, transparent 57.8%),
+          linear-gradient(62deg, transparent 38%, rgba(240, 200, 100, .55) 38.3%, transparent 39.2%),
+          repeating-linear-gradient(-58deg, transparent 0 1.6%, rgba(220, 180, 90, .14) 1.6% 1.9%),
+          radial-gradient(ellipse 60% 45% at 75% 30%, rgba(80, 80, 85, .55), transparent 70%); }
+.fut-inform .fut-shards { inset: 0; pointer-events: none;
+  background: linear-gradient(28deg, transparent 72%, rgba(255, 220, 130, .25) 72.3%, transparent 74%),
+              linear-gradient(-34deg, transparent 18%, rgba(255, 220, 130, .18) 18.3%, transparent 20%);
+  -webkit-mask-image: linear-gradient(#000 55%, transparent 75%); mask-image: linear-gradient(#000 55%, transparent 75%); }
+.fut-inform .fut-name { color: #f7d980; }
+
+/* Ehrenkarte – manuell, für Spieler die nicht mehr mitspielen */
+.fut-honor { --tx: #eef0f4; --ln: #c9ced8; --ovr: #fff; --num: #fff; --glow: rgba(220, 225, 240, .7); --holo: .45; --sd: 2.2s;
+  --ray: rgba(255, 255, 255, .07); --spark: rgba(255, 255, 255, .9); --wmo: .07; --wmb: 2.2;
+  --ovrsh: 0 0 3cqw rgba(255, 255, 255, .55); --namesh: 0 0 2.5cqw rgba(255, 255, 255, .45);
+  --cup: linear-gradient(#ffffff, #f3d677 50%, #a8822a);
+  --fr: conic-gradient(from var(--ang), #f4f5f8, #8b919c, #ffffff, #5c616b, #e4d29a, #f4f5f8);
+  --tagbg: linear-gradient(90deg, #8b919c, #ffffff, #e4d29a, #ffffff, #8b919c); --tagc: #15171c;
+  --bgc: radial-gradient(ellipse at 50% 30%, #3a3f4a 0%, #1b1e25 45%, #08090c 100%);
+  --deco: radial-gradient(circle at 18% 22%, #fff 0 .35%, transparent .5%), radial-gradient(circle at 82% 12%, #fff 0 .3%, transparent .45%),
+          radial-gradient(circle at 70% 48%, #fff 0 .25%, transparent .4%), radial-gradient(circle at 12% 58%, #fff 0 .3%, transparent .45%),
+          radial-gradient(circle at 90% 72%, #fff 0 .25%, transparent .4%), radial-gradient(circle at 35% 8%, #fff 0 .25%, transparent .4%),
+          radial-gradient(ellipse 80% 30% at 50% 100%, rgba(228, 210, 154, .22), transparent 70%);
+  --pf: grayscale(1) contrast(1.1) brightness(1.05); }
+.fut-honor .fut-frame { animation: futring 9s linear infinite; }
+.fut-honor .fut-sparks { animation-duration: 18s; opacity: .6; }
+.fut-honor .fut-photo { filter: drop-shadow(0 0 3cqw rgba(255, 255, 255, .35)); }
+.fut-honor .fut-ovr { background: linear-gradient(180deg, #ffffff 35%, #c9ced8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fut-honor .fut-stars { color: #e4d29a; }
 
 /* Startseite: amtierender GOAT */
 .goat-spot { position: relative; padding: 4px 0 22px; margin-bottom: 8px; text-align: center; }
@@ -605,14 +659,6 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
   --bgc: radial-gradient(ellipse at 50% 110%, #ff6a00 0%, #b3120e 32%, #3a0505 66%, #120202 100%); }
 .fut-fire .fut-frame { animation: futring 2.2s linear infinite; }
 .fut-fire .fut-in::after { background: linear-gradient(100deg, transparent, rgba(255, 210, 120, .5), transparent); }
-
-/* ---------- Finalist */
-.fut-finalist { --tx: #1f2b3a; --ln: #5f7389; --num: #142030; --glow: rgba(170, 200, 230, .5); --sd: 2s;
-  --ray: rgba(255, 255, 255, .3); --ovrsh: 0 .3cqw 0 rgba(255, 255, 255, .6);
-  --fr: linear-gradient(140deg, #ffffff 0%, #aebccb 28%, #5e6f82 52%, #e6edf4 74%, #7f90a3 100%);
-  --tagbg: linear-gradient(90deg, #8a9bb0, #e6edf4, #8a9bb0); --tagc: #142030;
-  --bgc: linear-gradient(165deg, #f3f7fb 0%, #cdd8e3 45%, #9aabbe 100%);
-  --deco: repeating-linear-gradient(118deg, transparent 0 22%, rgba(255, 255, 255, .3) 22% 24%, transparent 24% 40%); }
 
 /* ---------- Kartenlegende */
 .card-legend { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 14px; margin-bottom: 14px; }
