@@ -1269,3 +1269,67 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 .mclock.sc-gap { right: 36px; }   /* bei gespielten Spielen links neben den Toren */
 .mclock .mtimer { font-size: 11.5px; padding: 2px 8px; min-height: 0; line-height: 1.5; background: var(--card); box-shadow: 0 0 0 3px var(--card); }
 .mclock .mtimer.run { background: #3a1d1f; }
+/* Champion im Turnierbaum als Spielerkarte */
+.champ-fut { width: 118px; margin: 0 auto; }
+.champ-fut .fut, .champ-fut .fut:hover { animation: none !important; filter: drop-shadow(0 0 7px var(--glow)) !important; }
+.champ-fut .fut { width: 100%; }
+
+/* ================= Siegerehrung */
+.champ .draw-stage.champ-stage { height: 400px; }
+.champ .cel-card { width: 190px; translate: 0 -24px; }
+.champ .cel-card .dc3-spin { width: 190px; }
+.champ .cel-card .dc3-beams { width: 760px; height: 760px; }
+.champ .cel-card .dc3-name { top: calc(100% + 10px); }
+.champ .cel-card .dc3-name b { font-size: 32px; }
+.champ .cel-card .dc3-tap { top: calc(100% + 78px); }
+.champ .draw-lbl.big { font-size: 20px; color: #fff; letter-spacing: .08em; }
+.champ-title { transition: color .4s; }
+.champ.done .champ-title { color: var(--gold2, #07f468); text-shadow: 0 0 24px rgba(7, 244, 104, .5); }
+.champ .dc3-ring.r2, .champ .dc3-ring.r3 { border-width: 2px; }
+.champ .dc3.open .dc3-ring.r2 { animation: dcring 1s .15s ease-out both; }
+.champ .dc3.open .dc3-ring.r3 { animation: dcring 1.3s .3s ease-out both; }
+.champ-aura { position: absolute; left: 50%; top: 40%; width: 260px; height: 330px; translate: -50% -50%; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(closest-side, var(--cg, rgba(0, 200, 255, .9)), transparent); filter: blur(10px); }
+/* Aufladen vor der Verwandlung */
+.cel-card.charge.to-goat { --cg: rgba(0, 190, 255, .95); --glow: rgba(0, 200, 255, .9); }
+.cel-card.charge.to-icon { --cg: rgba(255, 255, 255, .95); --glow: rgba(255, 255, 255, .9); }
+.cel-card.charge .champ-aura { animation: chaura 2.4s ease-in both; }
+.cel-card.charge .dc3-spin { animation: chshake 2.4s ease-in both; }
+.cel-card.charge .dc3-beams { opacity: 1; background: repeating-conic-gradient(from 0deg, var(--glow) 0 6deg, transparent 6deg 18deg); animation-duration: .9s; }
+.cel-card.charge.to-icon .dc3-front { filter: grayscale(1) brightness(1.4); transition: filter 2.2s ease-in; }
+.cel-card.charge.to-goat .dc3-front { filter: hue-rotate(0deg) saturate(1.6) brightness(1.3); transition: filter 2.2s ease-in; }
+@keyframes chaura { 0% { opacity: 0; transform: scale(.6); } 80% { opacity: .9; transform: scale(1.25); } 100% { opacity: 1; transform: scale(1.6); } }
+@keyframes chshake {
+  0% { transform: none; } 20% { transform: translate(-1px, 1px) rotate(-.5deg); } 40% { transform: translate(2px, -1px) rotate(1deg); }
+  55% { transform: translate(-3px, 2px) rotate(-1.5deg) scale(1.02); } 70% { transform: translate(4px, -3px) rotate(2deg) scale(1.04); }
+  85% { transform: translate(-5px, 3px) rotate(-2.5deg) scale(1.07); } 100% { transform: translate(0, -6px) scale(1.12); } }
+.cel-card.born .dc3-spin { animation: chborn .9s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes chborn { 0% { transform: scale(1.35); filter: brightness(3); } 100% { transform: none; filter: none; } }
+.champ-flash { position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 38%, #fff 0%, rgba(255, 255, 255, .85) 30%, rgba(255, 255, 255, 0) 75%); }
+.champ-flash.on { animation: chflash .9s ease-out both; }
+.champ-flash.on.to-goat { background: radial-gradient(circle at 50% 38%, #fff 0%, rgba(0, 210, 255, .9) 32%, rgba(0, 90, 255, 0) 78%); }
+@keyframes chflash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+.cel-card.ex { opacity: .95; }
+.champ-end { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.champ-end:empty { display: none; }
+.champ-ex { display: flex; align-items: center; gap: 12px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px 8px 8px; animation: dcardin .6s .3s ease both; }
+.champ-ex .fut { flex: none; width: 64px; }
+.champ-ex > span { flex: 1; min-width: 0; }
+.champ.done .draw-stage.champ-stage { height: 360px; }
+.champ-ex > span { font-size: 14px; color: var(--muted); } .champ-ex > span b { color: #fff; }
+
+/* ================= Platzierungen als Spielerkarten */
+.plc-podium { display: flex; justify-content: center; align-items: flex-end; gap: 10px; margin-bottom: 14px; }
+.plc-it { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+.plc-it .fut { width: 100%; }
+.plc-podium .plc-it { width: min(30%, 150px); }
+.plc-podium .plc-it.p1 { width: min(36%, 185px); }
+.plc-podium .plc-it.p1 .fut { filter: drop-shadow(0 0 22px rgba(var(--accent-rgb), .45)); }
+.plc-pos { position: absolute; z-index: 3; left: -4px; top: -6px; min-width: 28px; height: 28px; padding: 0 5px; display: grid; place-items: center; border-radius: 99px;
+  background: #111; border: 1px solid var(--line2); font: 800 15px 'Saira Condensed', sans-serif; color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .5); }
+.plc-it.p1 .plc-pos { font-size: 18px; min-width: 34px; height: 34px; border-color: var(--gold); }
+.plc-lbl { font: 700 13px 'Saira Condensed', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.plc-it.p1 .plc-lbl { color: var(--gold); font-size: 15px; }
+.plc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px 8px; }
+.plc-it.sm .plc-pos { font-size: 13px; min-width: 24px; height: 24px; }
+.plc-it.sm .plc-lbl { font-size: 11px; }

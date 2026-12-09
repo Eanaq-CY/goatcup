@@ -248,8 +248,8 @@ const LAUREL = `<svg class="laurel" viewBox="0 0 100 100" aria-hidden="true"><de
 const BOLTS = `<svg viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true"><path class="b1" d="M8 0 L18 22 L11 24 L24 52 L16 54 L30 86"/><path class="b2" d="M96 10 L84 30 L91 33 L78 58 L86 60 L70 92"/><path class="b3" d="M60 0 L54 14 L59 16 L50 34"/></svg>`;
 const STARS = { honor: '★★★★', goat: '★ AMTIERENDER GOAT ★', icon: '★★★', hero: '★★', inform: '★★', boot: '★★', shame: '☆', bday: '★', fire: '★★', gold: '★' };
 const WATERMARK = { boot: '👟', shame: '🤡', bday: '🎉', fire: '🔥' };
-function playerCard(u, { link = true, big = false } = {}) {
-  const { s, tier, ovr, pos, rate, badges, streak, capped } = cardInfo(u.id);
+function playerCard(u, { link = true, big = false, tier: forceTier = null } = {}) {
+  const ci = cardInfo(u.id), { s, ovr, pos, rate, streak, capped } = ci, tier = forceTier || ci.tier, badges = forceTier ? [] : ci.badges;
   const T = CARD_TYPES[tier];
   const tagTxt = tier === 'fire' ? `ON FIRE · ${streak}` : T.tag;
   const nm = dname(u);
@@ -376,7 +376,7 @@ function bracketHTML(t, lookup = userById) {
   }
   const w = t.winner ? lookup(t.winner) : null;
   h += `<div class="round champ-col"><div class="round-title">Champion</div><div class="round-matches"><div class="m-wrap">
-    <div class="champ-card${w ? ' has' : ''}">${w ? avatar(w, 'lg') + `<b>${esc(dname(w))}</b>` : TROPHY + '<b>?</b>'}</div></div></div></div>`;
+    ${w && !t.preview ? `<div class="champ-fut">${playerCard(w)}</div>` : `<div class="champ-card${w ? ' has' : ''}">${w ? avatar(w, 'lg') + `<b>${esc(dname(w))}</b>` : TROPHY + '<b>?</b>'}</div>`}</div></div></div>`;
   h += '</div></div>';
   const p3 = t.matches.find(m => m.round === 'p3');
   if (p3 && !p3.na) h += `<div class="p3"><div class="round-title">🥉 Spiel um Platz 3</div>${matchCard(t, p3, lookup)}</div>`;
@@ -1036,16 +1036,21 @@ function pageTurnier(id) {
   if (t.format === 'single') h += `<div class="list">${t.r1.map(m => matchRow({ t, m }, true)).join('')}</div>`;
   if (t.format === 'll') h += section('Runde 1', llHTML(t), canDraw(t) ? '<button class="link link-btn2" id="t-draw">🎬 Auslosung ansehen</button>' : '');
   if (!['manual', 'league', 'single'].includes(t.format)) h += section(t.format === 'ko' ? 'Turnierbaum' : 'K.-o.-Phase', bracketHTML(t), t.format === 'ko' ? canDraw(t) ? '<button class="link link-btn2" id="t-draw">🎬 Auslosung ansehen</button>' : '' : '');
-  if (pl.length && t.status === 'finished') h += section('Platzierungen', `<div class="rank">${pl.map(([uid, p]) => {
-    const u = userById(uid);
-    return `<a class="rank-row" href="#/spieler/${uid}"><span class="pos">${medal(p) || p + '.'}</span>${avatar(u, 'sm')}<span class="nm">${esc(dname(u))}</span><span class="r-stats">${placeLabel(p)}</span></a>`;
-  }).join('')}</div>`);
+  if (pl.length && t.status === 'finished') {
+    const it = ([uid, p], cls = '') => { const u = userById(uid);
+      return `<div class="plc-it p${p} ${cls}"><span class="plc-pos">${medal(p) || p + '.'}</span>${playerCard(u)}<span class="plc-lbl">${placeLabel(p)}</span></div>`; };
+    const top = pl.filter(([, p]) => p <= 3), rest = pl.filter(([, p]) => p > 3);
+    const podium = [...top].sort((a, b) => ({ 2: 0, 1: 1, 3: 2 }[a[1]] - { 2: 0, 1: 1, 3: 2 }[b[1]]));
+    h += section('Platzierungen', `<div class="plc-podium">${podium.map(x => it(x)).join('')}</div>${rest.length ? `<div class="plc-grid">${rest.map(x => it(x, 'sm')).join('')}</div>` : ''}`,
+      t.winner && t.format !== 'manual' ? '<button class="link link-btn2" id="t-cel">🏆 Siegerehrung ansehen</button>' : '');
+  }
   const played = (t.matches || []).filter(B.isPlayed).sort((a, b) => (b.playedAt || 0) - (a.playedAt || 0));
   if (played.length) h += section(t.format === 'ko' ? 'Gespielte Partien' : 'Gespielte K.-o.-Partien', `<div class="list">${played.map(m => matchRow({ t, m }, true)).join('')}</div>`);
   if (isAdmin()) h += section('Admin', `<div class="btn-row"><button class="btn ghost" id="t-edit">✏️ Bearbeiten</button><button class="btn danger" id="t-del">🗑️ ${t.format === 'single' ? 'Spiel' : 'Turnier'} löschen</button></div>
     <p class="hint">${t.format === 'manual' ? 'Name, Datum und Platzierungen ändern.' : 'Name und Datum ändern. Ergebnisse änderst du, indem du auf ein Spiel tippst.'}</p>`);
   return { html: h, mount() {
     const dr = document.getElementById('t-draw'); if (dr) dr.onclick = () => openDraw(t, { replay: true });
+    const cel = document.getElementById('t-cel'); if (cel) cel.onclick = () => celebrate(t);
     if (!isAdmin()) return;
     document.getElementById('t-edit').onclick = () => t.format === 'manual' ? openManualEditor(t) : openTournamentEditor(t);
     document.getElementById('t-ren')?.addEventListener('click', () => t.format === 'manual' ? openManualEditor(t) : openTournamentEditor(t));
@@ -1669,9 +1674,10 @@ function openMatch(tid, mid) {
       } catch (e) { return toast(e.message, 'err'); }
       if (resets && !confirm(`Durch diese Änderung werden ${resets} bereits gespielte K.-o.-Spiele zurückgesetzt. Fortfahren?`)) return;
       const wasDone = t.status === 'finished';
+      const before = { goat: championId(), cards: structuredClone(CARDS) };   // Stand vor dem Sieg – für die Siegerehrung
       if (await run(() => db.saveTournament(tt))) {
         closeModal();
-        if (tt.status === 'finished' && !wasDone && !single) celebrate(tt);
+        if (tt.status === 'finished' && !wasDone && !single) celebrate(tt, before);
         else if (!koBefore && tt.rounds) toast(`Vorrunde beendet – der K.-o.-Baum steht! 🔥`, 'ok');
         else toast(resets ? `Gespeichert – ${resets} Folgespiel(e) zurückgesetzt` : 'Gespeichert ✓', 'ok');
       }
@@ -1698,12 +1704,134 @@ function h2h(p1, p2) {
   return w1 + w2 + dr ? `<div><span>⚔️ Direkter Vergleich</span><b>${w1} : ${w2}${dr ? ` (${dr}× remis)` : ''}</b></div>` : '';
 }
 
-function celebrate(t) {
-  const w = userById(t.winner);
-  showModal(`<div class="celebrate"><div class="confetti">${Array.from({ length: 36 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i * 137) % 2600}ms"></i>`).join('')}</div>
-    ${avatar(w, 'xl')}<h2>${esc(dname(w))}</h2><p>gewinnt <b>${esc(t.name)}</b>!</p><div class="big">🏆</div>
-    <button class="btn block" id="cel-ok">Zum Turnier</button></div>`,
-    root => root.querySelector('#cel-ok').onclick = () => { closeModal(); location.hash = '#/turnier/' + t.id; });
+// ---------------------------------------------------------------- Siegerehrung
+// before = { goat: GOAT vor dem Turnier, cards: Kartentypen vor dem Turnier } – ohne before (Wiederholung) wird der Stand geschätzt.
+function championBefore(t) {
+  const prev = S.tournaments.filter(x => isCup(x) && x.status === 'finished' && x.winner && x.id !== t.id && (x.finishedAt || 0) < (t.finishedAt || Infinity))
+    .sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0));
+  const wonBefore = prev.some(x => x.winner === t.winner);
+  return { goat: prev[0]?.winner || null, cards: { [t.winner]: { type: prev[0]?.winner === t.winner ? 'goat' : wonBefore ? 'icon' : 'gold' } } };
+}
+function celebrate(t, before = championBefore(t)) {
+  SFX.unlock();
+  const w = userById(t.winner); if (!w) return;
+  const manual = id => { const c = userCard(S.users[id]); return c && CARD_TYPES[c] ? c : null; };
+  const oldTier = before.cards?.[w.id]?.type || 'gold';
+  const defended = before.goat === w.id || oldTier === 'goat';
+  const goatLocked = !!cardOverride('goat') && cardOverride('goat') !== w.id;      // Admin hat den GOAT manuell festgelegt
+  const becomesGoat = !defended && !goatLocked && (!manual(w.id) || manual(w.id) === 'goat');
+  const exId = becomesGoat && before.goat && before.goat !== w.id && S.users[before.goat] && !S.users[before.goat].deleted ? before.goat : null;
+  const ex = exId ? userById(exId) : null, exTier = exId ? (manual(exId) && manual(exId) !== 'goat' ? manual(exId) : 'icon') : null;
+  const winTier = becomesGoat || defended ? 'goat' : (manual(w.id) || oldTier);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const sparks = () => Array.from({ length: 22 }, (_, k) => `<i style="--a:${k * 16.4 + rnd(-6, 6)}deg;--l:${rnd(90, 190).toFixed(0)}px;--d:${rnd(0, .15).toFixed(2)}s"></i>`).join('');
+  const confetti = n => `<div class="confetti">${Array.from({ length: n }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i * 137) % 2600}ms"></i>`).join('')}</div>`;
+  const el = document.createElement('div');
+  el.className = 'draw champ';
+  el.innerHTML = `<div class="draw-rays"></div><div class="champ-flash"></div><div class="draw-in">
+    <div class="draw-head"><small>🏆 ${esc(t.name)} · Siegerehrung</small><b class="champ-title">Das Finale ist entschieden</b><span class="draw-lbl">Und der Sieger ist …</span></div>
+    <div class="draw-stage champ-stage"><div class="draw-reveal"></div></div>
+    <div class="champ-end"></div>
+    <div class="draw-foot"><button class="btn ghost sm" id="ch-snd">${SFX.on() ? '🔊' : '🔇'}</button><button class="btn ghost sm" id="ch-skip">⏩ Überspringen</button></div>
+  </div>`;
+  document.body.appendChild(el); document.body.classList.add('noscroll');
+  const $ = q => el.querySelector(q), stage = $('.draw-reveal'), lbl = $('.draw-lbl'), title = $('.champ-title'), flash = $('.champ-flash');
+  let skip = false; const wakers = new Set();
+  const wait = ms => new Promise(res => { if (skip) return res(); const f = () => { clearTimeout(tm); wakers.delete(f); res(); }; const tm = setTimeout(f, ms); wakers.add(f); });
+  const tap = (txt = '👆 Tippen zum Weiter') => skip ? Promise.resolve() : new Promise(res => {
+    stage.querySelector('.dc3')?.insertAdjacentHTML('beforeend', `<div class="dc3-tap">${txt}</div>`);
+    const go = e => { if (e && e.target.closest('.draw-foot')) return; el.removeEventListener('click', go); wakers.delete(go); stage.querySelector('.dc3-tap')?.remove(); res(); };
+    el.addEventListener('click', go); wakers.add(go);
+  });
+  const say = (txt, big) => { lbl.textContent = txt; lbl.classList.toggle('big', !!big); lbl.classList.remove('pop'); void lbl.offsetWidth; lbl.classList.add('pop'); };
+  const boom = (cls = '') => { flash.className = 'champ-flash on ' + cls; setTimeout(() => flash.className = 'champ-flash', 900); el.classList.add('quake'); setTimeout(() => el.classList.remove('quake'), 500); navigator.vibrate?.([60, 40, 160]); };
+  const close = () => { skip = true; SFX.stop(); wakers.forEach(f => f()); el.classList.add('out'); document.body.classList.remove('noscroll'); setTimeout(() => el.remove(), 350); };
+  const card = (u, tier, tag, cls = '') => `<div class="dc3 cel-card fut-${tier} ${cls}">
+      <div class="dc3-beams"></div><div class="dc3-ring"></div><div class="dc3-ring r2"></div><div class="dc3-ring r3"></div><div class="champ-aura"></div>
+      <div class="dc3-spin"><div class="dc3-face dc3-front">${playerCard(u, { link: false, tier })}</div>
+        <div class="dc3-face dc3-back"><img src="img/logo.svg" alt=""><span>GOATCUP</span></div></div>
+      <div class="dc3-sparks">${sparks()}</div>
+      <div class="dc3-name"><b>${esc(dname(u))}</b><span class="dgrp">${tag}</span></div></div>`;
+  // Karte verwandeln: aufladen → Blitz → neue Karte
+  const transform = async (dc, u, tier, tag, charge) => {
+    dc.classList.remove('open'); dc.classList.add('charge', charge);
+    if (!skip) SFX.riser(2400, true);
+    await wait(2400);
+    boom(charge);
+    dc.className = `dc3 cel-card fut-${tier} special`;
+    dc.querySelector('.dc3-front').innerHTML = playerCard(u, { link: false, tier });
+    dc.querySelector('.dgrp').innerHTML = tag;
+    dc.querySelector('.dc3-sparks').innerHTML = sparks();
+    void dc.offsetWidth; dc.classList.add('open', 'born');
+    if (!skip) SFX.reveal(true);
+  };
+  const finish = () => {
+    skip = true; SFX.stop(); wakers.forEach(f => f());
+    el.querySelectorAll('.dc3, .dc3-spin').forEach(n => n.getAnimations().forEach(an => an.finish()));
+    el.classList.add('done');
+    title.textContent = becomesGoat ? 'Ein neuer GOAT ist geboren' : defended ? 'Titel verteidigt!' : 'Champion!';
+    lbl.textContent = `${dname(w)} gewinnt ${t.name}`; lbl.classList.add('big');
+    stage.innerHTML = card(w, winTier, becomesGoat || defended ? '★ Amtierender GOAT ★' : '🏆 Champion', 'open special');
+    $('.champ-end').innerHTML = `${ex ? `<div class="champ-ex">${playerCard(ex, { link: false, tier: exTier })}<span><b>${esc(dname(ex))}</b> ist jetzt <b>${CARD_TYPES[exTier].name}</b>${exTier === 'icon' ? '-Legende' : ''}</span></div>` : ''}
+      <button class="btn big-btn" id="ch-ok">🏆 Zum Turnier</button>`;
+    if (!el.querySelector('.confetti')) el.insertAdjacentHTML('beforeend', confetti(60));
+    $('#ch-ok').onclick = () => { close(); location.hash = '#/turnier/' + t.id; };
+    $('.draw-foot').innerHTML = '<button class="btn ghost sm" id="ch-x">✕ Schließen</button>';
+    $('#ch-x').onclick = close;
+  };
+  $('#ch-snd').onclick = e => { e.currentTarget.textContent = SFX.toggle() ? '🔊' : '🔇'; };
+  $('#ch-skip').onclick = finish;
+  (async () => {
+    // 1) Spannung: verdeckte Karte dreht sich, das Licht verrät die Farbe
+    const T = 4200;
+    if (!skip) SFX.roll((1000 + T) / 1000 + .4);
+    await wait(1000); if (skip) return;
+    stage.innerHTML = card(w, oldTier, `gewinnt ${esc(t.name)}`, 'special');
+    el.classList.add('carding');
+    let dc = stage.querySelector('.dc3'), front = dc.querySelector('.dc3-front');
+    front.classList.add('sil');
+    dc.animate([{ transform: 'translateY(140px) scale(.1)', opacity: 0 }, { transform: 'translateY(-8px) scale(1.05)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.2,1.2,.4,1)', fill: 'both' });
+    setTimeout(() => !skip && dc.classList.add('tease'), T * .5);
+    setTimeout(() => !skip && SFX.riser(T * .5, true), T * .5);
+    await dc.querySelector('.dc3-spin').animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(3960deg)' }], { duration: T, easing: 'cubic-bezier(.1,.7,.2,1)', fill: 'forwards' }).finished.catch(() => {});
+    if (skip) return;
+    // 2) Aufdecken
+    front.classList.remove('sil'); dc.classList.remove('tease'); dc.classList.add('open');
+    SFX.reveal(true); boom(); say(`🏆 ${dname(w)}!`, true); title.textContent = 'Champion!';
+    el.insertAdjacentHTML('beforeend', confetti(36));
+    await wait(1600); if (skip) return;
+    // 3) Verwandlung zur GOAT-Karte
+    if (becomesGoat) {
+      say('… und wird zum GOAT 🐐'); title.textContent = 'Ein neuer GOAT ist geboren';
+      await tap('👆 Tippen – die Verwandlung beginnt');
+      if (skip) return;
+      await transform(dc, w, 'goat', '★ Amtierender GOAT ★', 'to-goat');
+      say(`🐐 ${dname(w)} ist der neue GOAT!`, true);
+      await wait(1800); if (skip) return;
+    } else if (defended) {
+      say('Titel verteidigt – der GOAT bleibt der GOAT 🐐', true); title.textContent = 'Titel verteidigt!';
+      await wait(1800); if (skip) return;
+    }
+    // 4) Der alte GOAT wird zur Icon-Karte
+    if (ex) {
+      await tap('👆 Tippen zum Weiter');
+      if (skip) return;
+      await dc.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-60px) scale(.4)', opacity: 0 }], { duration: 500, easing: 'ease-in', fill: 'forwards' }).finished;
+      title.textContent = 'Das Ende einer Ära';
+      say(`Die Ära von ${dname(ex)} endet …`);
+      stage.innerHTML = card(ex, 'goat', '★ Ehemaliger GOAT ★', 'open special ex');
+      dc = stage.querySelector('.dc3');
+      dc.animate([{ transform: 'translateY(60px) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.2,1,.4,1)', fill: 'both' });
+      if (!skip) SFX.place();
+      await wait(1800); if (skip) return;
+      await transform(dc, ex, exTier, exTier === 'icon' ? '★★★ Icon-Legende ★★★' : CARD_TYPES[exTier].name, 'to-icon');
+      say(`${dname(ex)} wird zur ${CARD_TYPES[exTier].name}-Legende`, true);
+      await wait(1800); if (skip) return;
+    }
+    await tap('👆 Tippen zum Abschluss');
+    if (skip) return;
+    finish(); SFX.fanfare();
+  })();
 }
 
 // ================================================================ Demo-Daten
@@ -1783,3 +1911,4 @@ initDB(
   data => { S.users = data.users; S.tournaments = data.tournaments; S.lecup = data.lecup || null; S.bets = data.bets || []; S.error = data.error || null; S.ready = true; render(false); },
   me => { S.me = me; S.authReady = true; render(false); }
 ).catch(e => { S.ready = true; S.error = 'Datenbank konnte nicht geladen werden: ' + errMsg(e); render(); });
+if (DEMO) window.__celebrate = (tid, before) => celebrate(S.tournaments.find(x => x.id === tid), before);   // nur Demo: Siegerehrung testen
