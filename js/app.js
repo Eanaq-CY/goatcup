@@ -548,7 +548,7 @@ function hallOfFameHTML() {
   const box = (cls, icon, title, d, unit, sub, emptyTxt) => {
     const [first, ...rest] = d.list;
     return `<div class="hof ${cls}"><div class="hof-t"><span>${icon}</span>${title}</div>${first ? `
-      <a class="hof-p" href="#/spieler/${first.u.id}">${avatar(first.u, 'lg')}<b>${esc(dname(first.u))}</b></a>
+      <div class="hof-card">${playerCard(first.u)}</div>
       ${rest.length ? `<div class="hof-also">gleichauf: ${rest.map(x => `<a href="#/spieler/${x.u.id}">${esc(dname(x.u))}</a>`).join(', ')}</div>` : ''}
       <div class="hof-n"><b>${d.max}</b><span>${unit}</span></div><small>${sub(first.s)}</small>`
       : `<div class="hof-empty">${emptyTxt}</div>`}</div>`;
@@ -608,7 +608,6 @@ function pageTurnier(id) {
 function pageSpieler() {
   const rk = ranking();
   let h = `<div class="page-head"><h1>Spieler</h1>${isAdmin() ? '<button class="btn sm" id="add-guest">+ Spieler</button>' : ''}</div>`;
-  if (rk.length) h += section('Hall of Fame', hallOfFameHTML());
   const byElo = (a, b) => eloOf(b.u.id).raw - eloOf(a.u.id).raw || b.s.titles - a.s.titles || dname(a.u).localeCompare(dname(b.u));
   const legends = rk.filter(x => x.s.titles > 0).sort(byElo), golds = rk.filter(x => !x.s.titles).sort(byElo);
   const slot = (x, i) => `<div class="fut-slot"><span class="fut-rank${i < 3 ? ' r' + (i + 1) : ''}">#${i + 1}</span>${playerCard(x.u)}</div>`;
@@ -618,6 +617,7 @@ function pageSpieler() {
     ${golds.length ? `<section class="golds"><div class="legends-h"><h2>Herausforderer</h2><p>Noch ohne Cup-Sieg – Elo maximal <b>99</b>. Der Weg nach oben führt nur über einen Goatcup-Sieg.</p></div>
       <div class="futgrid">${golds.map(slot).join('')}</div></section>` : ''}`
     : empty('Noch keine Spieler. Registriert euch unter „Profil“!');
+  if (rk.length) h += section('Hall of Fame', hallOfFameHTML());
   return { html: h, mount() {
     const b = document.getElementById('add-guest');
     if (b) b.onclick = async () => {
