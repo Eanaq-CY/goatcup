@@ -1220,3 +1220,8 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 .draw .dc3.special.open::after { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 30%, var(--glow), transparent 60%); animation: dcflash .9s ease-out both; }
 @keyframes dcflash { 0% { opacity: .9; } 100% { opacity: 0; } }
 .draw.carding .pot { opacity: .12; transform: scale(.8); }
+.dc3-tap { position: absolute; top: calc(100% + 64px); white-space: nowrap; font: 700 13px 'Saira Condensed', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+  animation: dctap 1.1s ease-in-out infinite alternate, dcname .4s ease both; }
+@keyframes dctap { from { opacity: .45; transform: translateY(0); } to { opacity: 1; transform: translateY(-3px); } }
+.draw:has(.dc3-tap) { cursor: pointer; }
+.draw-stage { height: 340px; } .dc3 { translate: 0 -30px; }

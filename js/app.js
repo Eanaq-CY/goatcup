@@ -1319,7 +1319,58 @@ function drawPlan(t) {
   return { boxes, seq, end: 'Die Paarungen stehen!', vs: true };
 }
 
+// ---------------------------------------------------------------- Sound-Effekte für die Auslosung (selbst erzeugt per Web Audio, keine Dateien)
+const SFX = (() => {
+  let ac = null, master = null;
+  const on = () => localStorage.getItem('goatcup-sound') !== 'off';
+  const ctx = () => {
+    if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A(); master = ac.createGain(); master.gain.value = .55; master.connect(ac.destination); }
+    if (ac.state === 'suspended') ac.resume();
+    return ac;
+  };
+  const noiseBuf = () => { const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; };
+  let NB = null;
+  const tone = (f, t0, dur, { type = 'sine', vol = .3, to = null, attack = .005 } = {}) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t0); if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + attack); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+    o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + .05);
+  };
+  const noise = (t0, dur, { vol = .3, f = 1200, q = .8, type = 'bandpass', to = null } = {}) => {
+    NB ||= noiseBuf();
+    const n = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    n.buffer = NB; n.loop = true; fl.type = type; fl.frequency.setValueAtTime(f, t0); fl.Q.value = q; if (to) fl.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+    n.connect(fl); fl.connect(g); g.connect(master); n.start(t0); n.stop(t0 + dur + .05);
+  };
+  const play = fn => { if (!on()) return; const c = ctx(); if (c) try { fn(c.currentTime); } catch (e) { console.warn(e); } };
+  return {
+    on, toggle() { const v = !on(); localStorage.setItem('goatcup-sound', v ? 'on' : 'off'); if (v) ctx(); return v; },
+    unlock() { if (on()) ctx(); },
+    // Trommelwirbel, während der Topf wackelt
+    roll: ms => play(t => { const n = Math.floor(ms / 45); for (let i = 0; i < n; i++) noise(t + i * .045, .06, { vol: .12 + .18 * i / n, f: 300, q: .7, type: 'lowpass' }); }),
+    // Karte schießt heraus
+    whoosh: () => play(t => noise(t, .45, { vol: .35, f: 400, to: 3000, q: 1.2 })),
+    // Ticken beim Drehen – wird langsamer wie die Karte
+    spin: (ms, turns) => play(t => { const dur = ms / 1000, n = turns * 2; for (let i = 0; i < n; i++) { const x = i / n, at = t + dur * (1 - Math.pow(1 - x, 2.2)); tone(1400 + 500 * (1 - x), at, .03, { type: 'square', vol: .05 }); } }),
+    // Aufsteigender Spannungston (heller bei besonderen Karten)
+    riser: (ms, special) => play(t => { const d = ms / 1000; tone(special ? 220 : 180, t, d, { type: 'sawtooth', vol: .05, to: special ? 880 : 520, attack: d * .8 }); noise(t, d, { vol: .08, f: 500, to: 6000, q: 2 }); }),
+    // Aufdecken: Bass-Schlag + Akkord-Glitzern (Dur-Fanfare bei besonderen Karten)
+    reveal: special => play(t => {
+      tone(110, t, .6, { type: 'sine', vol: .55, to: 45 }); noise(t, .35, { vol: .4, f: 900, q: .5, type: 'lowpass' });
+      const ch = special ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : [523.25, 659.25, 783.99];
+      ch.forEach((f, i) => tone(f, t + .03 + i * (special ? .07 : .04), special ? 1.6 : .9, { type: 'triangle', vol: special ? .16 : .12 }));
+      if (special) for (let i = 0; i < 10; i++) tone(2000 + Math.random() * 3000, t + .25 + i * .06, .15, { vol: .05 });
+    }),
+    // Karte fliegt ins Feld
+    place: () => play(t => { noise(t, .25, { vol: .18, f: 2500, to: 600, q: 1 }); tone(880, t + .2, .12, { type: 'triangle', vol: .12 }); }),
+    // Ende: kleine Siegesfanfare
+    fanfare: () => play(t => [[523.25, 0], [659.25, .14], [783.99, .28], [1046.5, .42], [783.99, .62], [1046.5, .76]].forEach(([f, d], i) => tone(f, t + d, i > 3 ? .7 : .22, { type: 'square', vol: .07 }))),
+  };
+})();
+
 function openDraw(t, { onDone = null, replay = false } = {}) {
+  SFX.unlock();
   const P = drawPlan(t), seq = P.seq;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const el = document.createElement('div');
@@ -1332,7 +1383,7 @@ function openDraw(t, { onDone = null, replay = false } = {}) {
     </div>
     <div class="draw-groups${P.vs ? ' pairs' : ''}">${P.boxes.map((b, bi) => `<div class="dg${b.bye ? ' bye' : ''}" data-g="${bi}"><div class="dg-h">${b.title}</div>${Array.from({ length: b.n }, (_, si) =>
       `${si && P.vs ? '<div class="dvs">vs</div>' : ''}<div class="dslot" data-s="${bi}-${si}"><span class="q">?</span></div>`).join('')}</div>`).join('')}</div>
-    <div class="draw-foot"><button class="btn ghost sm" id="dr-fast">⚡ Schneller</button><button class="btn ghost sm" id="dr-skip">⏩ Überspringen</button></div>
+    <div class="draw-foot"><button class="btn ghost sm" id="dr-snd">${SFX.on() ? '🔊' : '🔇'}</button><button class="btn ghost sm" id="dr-fast">⚡ Schneller</button><button class="btn ghost sm" id="dr-skip">⏩ Überspringen</button></div>
   </div>`;
   document.body.appendChild(el); document.body.classList.add('noscroll');
   const $ = q => el.querySelector(q), pot = $('.pot'), reveal = $('.draw-reveal'), lbl = $('.draw-lbl');
@@ -1343,6 +1394,7 @@ function openDraw(t, { onDone = null, replay = false } = {}) {
     const tm = setTimeout(f, ms / speed); wakers.add(f);
   });
   $('#dr-fast').onclick = e => { speed = speed === 1 ? 2.5 : 1; e.currentTarget.classList.toggle('on', speed > 1); e.currentTarget.textContent = speed > 1 ? '🐢 Normal' : '⚡ Schneller'; };
+  $('#dr-snd').onclick = e => { e.currentTarget.textContent = SFX.toggle() ? '🔊' : '🔇'; };
   $('#dr-skip').onclick = () => { skip = true; wakers.forEach(f => f()); el.querySelectorAll('.dc3, .dc3-spin').forEach(n => n.getAnimations().forEach(an => an.finish())); };
   const close = () => { el.classList.add('out'); document.body.classList.remove('noscroll'); setTimeout(() => el.remove(), 350); };
   const fill = x => {
@@ -1359,7 +1411,7 @@ function openDraw(t, { onDone = null, replay = false } = {}) {
       if (skip) { fill(x); continue; }
       if (x.step !== lastStep) { lastStep = x.step; lbl.textContent = x.step; lbl.classList.remove('pop'); void lbl.offsetWidth; lbl.classList.add('pop'); }
       box.classList.add('target'); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      pot.classList.add('shake'); await wait(900); pot.classList.remove('shake');
+      pot.classList.add('shake'); if (!skip) SFX.roll(900 / speed); await wait(900); pot.classList.remove('shake');
       if (skip) { reveal.innerHTML = ''; box.classList.remove('target'); fill(x); continue; }
       // Karten-Reveal: Karte fliegt verdeckt aus dem Topf, dreht sich wild (nur die Silhouette ist zu erkennen),
       // wird langsamer, das Licht verrät die Kartenfarbe … dann Blitz und die Karte steht da.
@@ -1376,15 +1428,25 @@ function openDraw(t, { onDone = null, replay = false } = {}) {
       dc.animate([{ transform: 'translateY(90px) scale(.2)', opacity: 0 }, { transform: 'translateY(-6px) scale(1.04)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }],
         { duration: 500 / speed, easing: 'cubic-bezier(.2,1.2,.4,1)', fill: 'both' });
       setTimeout(() => dc.classList.add('tease'), T * .55);
+      if (!skip) { SFX.whoosh(); SFX.spin(T, turns); setTimeout(() => !skip && SFX.riser(T * .45, special), T * .55); }
       if (!skip) await spin.animate([{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${turns * 360}deg)` }],
         { duration: T, easing: 'cubic-bezier(.12,.75,.25,1)', fill: 'forwards' }).finished.catch(() => {});
       if (skip) { reveal.innerHTML = ''; el.classList.remove('carding'); box.classList.remove('target'); fill(x); continue; }
-      front.classList.remove('sil'); dc.classList.add('open');
+      front.classList.remove('sil'); dc.classList.add('open'); SFX.reveal(special);
       navigator.vibrate?.(special ? [40, 60, 120] : 40);
       if (special) { el.classList.add('quake'); setTimeout(() => el.classList.remove('quake'), 500); }
-      await wait(x.si > 0 && P.vs ? 2000 : 1700);
+      // Karte bleibt stehen, bis jemand tippt (oder „Überspringen“)
+      await wait(500);
+      if (!skip) {
+        dc.insertAdjacentHTML('beforeend', '<div class="dc3-tap">👆 Tippen für die nächste Karte</div>');
+        await new Promise(res => {
+          const go = e => { if (e && e.target.closest('.draw-foot')) return; el.removeEventListener('click', go); wakers.delete(go); res(); };
+          el.addEventListener('click', go); wakers.add(go);
+        });
+      }
       const card = reveal.querySelector('.dc3'), sl = $(`[data-s="${x.bi}-${x.si}"]`);
       if (!skip && card && sl) {
+        SFX.place();
         const a = card.getBoundingClientRect(), b = sl.getBoundingClientRect();
         await card.animate([{ transform: 'none', opacity: 1 },
           { transform: `translate(${b.left + b.width / 2 - (a.left + a.width / 2)}px, ${b.top + b.height / 2 - (a.top + a.height / 2)}px) scale(.25)`, opacity: .3 }],
@@ -1395,7 +1457,7 @@ function openDraw(t, { onDone = null, replay = false } = {}) {
       box.classList.remove('target');
       await wait(350);
     }
-    lbl.textContent = 'Fertig!'; el.classList.add('done');
+    lbl.textContent = 'Fertig!'; el.classList.add('done'); SFX.fanfare();
     reveal.innerHTML = `<div class="draw-end"><b>${P.end} 🔥</b><button class="btn big-btn" id="dr-go">${replay ? 'Schließen' : '🚀 Turnier starten'}</button></div>`;
     el.insertAdjacentHTML('beforeend', `<div class="confetti">${Array.from({ length: 40 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i * 137) % 2600}ms"></i>`).join('')}</div>`);
     $('#dr-go').onclick = async () => { if (onDone && !(await onDone())) return; close(); };
