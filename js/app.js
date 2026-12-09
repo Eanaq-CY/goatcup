@@ -73,17 +73,61 @@ async function run(fn, okMsg) {
   catch (e) { console.error(e); toast(errMsg(e), 'err'); return false; }
 }
 
-function fileToAvatar(file) {
-  return new Promise((res, rej) => {
-    const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => {
-      const S2 = 320, c = document.createElement('canvas'); c.width = c.height = S2;
-      const s = Math.min(img.width, img.height);
-      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, S2, S2);
-      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.82));
+// Bild-Zuschnitt: Ziehen, Zoomen (Regler, Mausrad, zwei Finger), Drehen → quadratisches JPEG
+function openCropper(src) {
+  return new Promise(resolve => {
+    const el = document.createElement('div'); el.className = 'crop';
+    el.innerHTML = `<div class="crop-box"><h3>✂️ Bild anpassen</h3>
+      <div class="crop-view"><img alt="" draggable="false"><div class="crop-ring"></div></div>
+      <p class="hint center">Ziehen zum Verschieben · Zoomen mit dem Regler, Mausrad oder zwei Fingern</p>
+      <div class="crop-ctrl"><button type="button" class="icon-btn sm" id="cr-out" aria-label="Rauszoomen">−</button><input type="range" min="1" max="5" step="0.01" value="1" id="cr-z" aria-label="Zoom"><button type="button" class="icon-btn sm" id="cr-in" aria-label="Reinzoomen">+</button></div>
+      <div class="btn-row center"><button type="button" class="btn ghost sm" id="cr-rot">⟳ Drehen</button><button type="button" class="btn ghost sm" id="cr-reset">↺ Zurücksetzen</button></div>
+      <div class="btn-row"><button type="button" class="btn ghost" id="cr-no">Abbrechen</button><button type="button" class="btn" id="cr-ok">✓ Übernehmen</button></div></div>`;
+    document.body.appendChild(el);
+    const $ = q => el.querySelector(q), img = $('img'), view = $('.crop-view'), zr = $('#cr-z');
+    let W = 1, H = 1, rot = 0, z = 1, x = 0, y = 0;
+    const V = () => view.clientWidth;
+    const dims = () => rot % 180 ? [H, W] : [W, H];
+    const base = () => { const [w, h] = dims(); return V() / Math.min(w, h); };
+    const draw = () => {
+      const [w, h] = dims(), sc = base() * z, mx = Math.max(0, (w * sc - V()) / 2), my = Math.max(0, (h * sc - V()) / 2);
+      x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y));
+      img.style.width = W * sc + 'px'; img.style.height = H * sc + 'px';
+      img.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px) rotate(${rot}deg)`;
+      zr.value = z;
     };
-    img.onerror = () => rej(new Error('Bild konnte nicht gelesen werden.'));
-    img.src = url;
+    const zoomTo = nz => { const o = z; z = Math.max(1, Math.min(5, nz)); x *= z / o; y *= z / o; draw(); };
+    const done = val => { window.removeEventListener('keydown', onKey, true); el.remove(); resolve(val); };
+    const onKey = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); done(null); } };
+    window.addEventListener('keydown', onKey, true);
+    img.onload = () => { W = img.naturalWidth; H = img.naturalHeight; draw(); el.classList.add('ready'); };
+    img.onerror = () => { toast('Bild konnte nicht gelesen werden.', 'err'); done(null); };
+    img.src = src;
+    // Verschieben & Pinch-Zoom
+    const pts = new Map(); let pinch = null;
+    view.onpointerdown = e => { view.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); };
+    view.onpointermove = e => {
+      const p = pts.get(e.pointerId); if (!p) return;
+      if (pts.size === 1) { x += e.clientX - p.x; y += e.clientY - p.y; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); draw(); return; }
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch) zoomTo(z * d / pinch); pinch = d;
+    };
+    view.onpointerup = view.onpointercancel = e => { pts.delete(e.pointerId); pinch = null; };
+    view.onwheel = e => { e.preventDefault(); zoomTo(z * Math.exp(-e.deltaY * 0.0015)); };
+    zr.oninput = () => zoomTo(+zr.value);
+    $('#cr-in').onclick = () => zoomTo(z * 1.2);
+    $('#cr-out').onclick = () => zoomTo(z / 1.2);
+    $('#cr-rot').onclick = () => { rot = (rot + 90) % 360; draw(); };
+    $('#cr-reset').onclick = () => { rot = 0; z = 1; x = 0; y = 0; draw(); };
+    $('#cr-no').onclick = () => done(null);
+    $('#cr-ok').onclick = () => {
+      const OUT = 480, k = OUT / V(), c = document.createElement('canvas'); c.width = c.height = OUT;
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, OUT, OUT);
+      ctx.translate(OUT / 2 + x * k, OUT / 2 + y * k); ctx.rotate(rot * Math.PI / 180);
+      const sc = base() * z * k; ctx.scale(sc, sc); ctx.drawImage(img, -W / 2, -H / 2);
+      try { done(c.toDataURL('image/jpeg', 0.85)); } catch { toast('Dieses Bild kann nicht bearbeitet werden – bitte neu hochladen.', 'err'); done(null); }
+    };
   });
 }
 
@@ -757,7 +801,8 @@ function mountDemo() {
 
 function profileForm(u) {
   return `<div class="pf-photo"><label class="photo-pick">${avatar(u, 'xl')}<input type="file" accept="image/*" id="pf-file" hidden><span class="photo-edit">📷</span></label>
-    ${u.photo ? '<button type="button" class="btn ghost sm" id="pf-rm">Foto entfernen</button>' : '<span class="sub">Tippe aufs Bild für ein Foto</span>'}</div>
+    <div class="btn-row center pf-acts"><button type="button" class="btn ghost sm" id="pf-crop"${u.photo ? '' : ' hidden'}>✂️ Ausschnitt anpassen</button><button type="button" class="btn ghost sm" id="pf-rm"${u.photo ? '' : ' hidden'}>Foto entfernen</button></div>
+    <span class="sub" id="pf-tip"${u.photo ? ' hidden' : ''}>Tippe aufs Bild für ein Foto</span></div>
     ${u.username ? `<div class="sub center">@${esc(u.username)}</div>` : ''}
     <label class="field"><span>Name</span><input id="pf-name" value="${esc(u.name || '')}" maxlength="30"></label>
     <label class="field"><span>Geburtsdatum</span><input type="date" id="pf-bd" value="${esc(u.birthdate || '')}"></label>`;
@@ -769,11 +814,20 @@ function mountProfileForm(root, u, after) {
     const av = root.querySelector('.photo-pick .av');
     av.outerHTML = avatar({ ...u, photo: photo ?? u.photo }, 'xl');
   };
-  root.querySelector('#pf-file').onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
-    try { photo = await fileToAvatar(f); preview(); } catch (err) { toast(err.message, 'err'); }
+  let src = u.photo || null; // Quelle fürs erneute Zuschneiden (bei neuem Upload das Originalbild)
+  const btns = () => {
+    const has = !!(photo ?? u.photo);
+    root.querySelector('#pf-crop').hidden = root.querySelector('#pf-rm').hidden = !has;
+    root.querySelector('#pf-tip').hidden = has;
   };
-  const rm = root.querySelector('#pf-rm'); if (rm) rm.onclick = () => { photo = ''; preview(); rm.remove(); };
+  const crop = async from => { const r = await openCropper(from); if (r) { photo = r; preview(); btns(); } return r; };
+  root.querySelector('#pf-file').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const url = URL.createObjectURL(f);
+    if (await crop(url)) src = url; else URL.revokeObjectURL(url);
+  };
+  root.querySelector('#pf-crop').onclick = () => { if (src) crop(src); };
+  root.querySelector('#pf-rm').onclick = () => { photo = ''; src = null; preview(); btns(); };
   root.querySelector('#pf-save').onclick = async () => {
     const name = root.querySelector('#pf-name').value.trim();
     if (!name) return toast('Bitte einen Namen eingeben.', 'err');
