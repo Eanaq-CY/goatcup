@@ -110,7 +110,7 @@ input[type=date], input[type=datetime-local] { color-scheme: dark; min-height: 4
 .page-head .sub { margin-top: 4px; }
 
 /* ---------- Turnierbaum ---------- */
-.bracket-scroll { overflow-x: auto; margin: 0 -16px; padding: 4px 16px 12px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.bracket-scroll { overflow-x: auto; margin: 0 -16px; padding: 4px 16px 12px; scroll-snap-type: x proximity; scroll-padding-inline: 16px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
 .bracket { display: flex; min-width: max-content; }
 .round { display: flex; flex-direction: column; width: var(--round-w); scroll-snap-align: start; }
 .round-title { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; text-align: center; padding: 0 18px 8px; height: 26px; }
@@ -149,7 +149,7 @@ button.match:active { transform: scale(.98); }
 .champ-card.has { border: 1px solid rgba(var(--accent-rgb),.6); background: linear-gradient(180deg, rgba(var(--accent-rgb),.2), rgba(var(--accent-rgb),.04)); box-shadow: 0 0 30px rgba(var(--accent-rgb),.15); }
 .champ-card.has b { color: var(--gold2); }
 .p3 { max-width: 230px; margin-top: 8px; }
-.p3 .round-title { text-align: left; padding-left: 0; }
+.p3 .round-title { text-align: left; padding-left: 0; height: auto; white-space: nowrap; }
 
 /* ---------- Listen ---------- */
 .list { display: flex; flex-direction: column; gap: 8px; }
