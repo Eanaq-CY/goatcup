@@ -1174,3 +1174,49 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 .bets-how { margin-left: auto; font-size: 10.5px; opacity: .75; }
 .bets-login { color: var(--gold); font-size: 11.5px; }
 .t-ren { margin-left: 8px; vertical-align: middle; background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; font-size: 14px; cursor: pointer; }
+
+/* ================= Live-Auslosung: Karten-Reveal mit Dreh-Animation */
+.draw-stage { height: 290px; }
+.dc3 { position: relative; width: 150px; display: flex; flex-direction: column; align-items: center; perspective: 900px; translate: 0 -8px; }
+.dc3-spin { position: relative; width: 150px; aspect-ratio: .72; transform-style: preserve-3d; }
+.dc3-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.dc3-front .fut { width: 100%; }
+.dc3-front.sil { filter: brightness(0) drop-shadow(0 0 6px rgba(255, 255, 255, .25)); }
+.dc3.tease .dc3-front.sil { filter: brightness(0) drop-shadow(0 0 2px #fff) drop-shadow(0 0 10px var(--glow, rgba(242, 205, 92, .9))) drop-shadow(0 0 24px var(--glow, rgba(242, 205, 92, .7))); transition: filter .6s; }
+.dc3-front { transition: filter .45s ease-out; }
+.dc3-back { transform: rotateY(180deg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  clip-path: polygon(50% 0, 100% 6%, 100% 84%, 50% 100%, 0 84%, 0 6%); border-radius: 10px;
+  background: repeating-linear-gradient(45deg, rgba(7, 244, 104, .08) 0 6px, transparent 6px 12px), radial-gradient(circle at 50% 40%, #12321f, #040b07 75%);
+  box-shadow: inset 0 0 0 3px rgba(7, 244, 104, .55); }
+.dc3-back img { width: 46%; filter: drop-shadow(0 0 10px rgba(7, 244, 104, .7)); }
+.dc3-back span { font: 900 15px 'Saira Condensed', sans-serif; letter-spacing: .25em; color: #07f468; }
+/* Lichtkegel hinter der Karte – erst neutral, beim „Tease“ in der Kartenfarbe */
+.dc3-beams { position: absolute; left: 50%; top: 40%; width: 520px; height: 520px; translate: -50% -50%; pointer-events: none; opacity: .35; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .16) 0 7deg, transparent 7deg 22deg);
+  -webkit-mask: radial-gradient(circle, #000 15%, transparent 65%); mask: radial-gradient(circle, #000 15%, transparent 65%); animation: dcbeam 6s linear infinite; transition: opacity .6s; }
+.dc3.tease .dc3-beams { opacity: .9; background: repeating-conic-gradient(from 0deg, var(--glow, rgba(242, 205, 92, .6)) 0 7deg, transparent 7deg 22deg); animation-duration: 2.5s; }
+.dc3.special.tease .dc3-beams { animation-duration: 1.2s; }
+@keyframes dcbeam { to { rotate: 360deg; } }
+.dc3-ring { position: absolute; left: 50%; top: 40%; width: 60px; height: 60px; translate: -50% -50%; border-radius: 50%; pointer-events: none; opacity: 0; border: 3px solid var(--glow, #ffd54a); }
+.dc3.open .dc3-ring { animation: dcring .8s ease-out both; }
+@keyframes dcring { 0% { opacity: 1; transform: scale(.4); } 100% { opacity: 0; transform: scale(6); border-width: 1px; } }
+.dc3.open .dc3-spin { animation: dcpop .6s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes dcpop { 0% { transform: rotateY(0) scale(1); filter: brightness(3); } 40% { transform: scale(1.12); } 100% { transform: none; filter: none; } }
+.dc3-sparks { position: absolute; left: 50%; top: 40%; pointer-events: none; }
+.dc3-sparks i { position: absolute; width: 7px; height: 7px; margin: -3px; border-radius: 50%; opacity: 0; background: #fff; box-shadow: 0 0 10px 3px var(--glow, #ffd54a); }
+.dc3.open .dc3-sparks i { animation: dcspark .9s var(--d) cubic-bezier(.1, .8, .3, 1) both; }
+@keyframes dcspark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(1.3); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--l)) scale(.2); } }
+.dc3-name { position: absolute; top: calc(100% + 6px); display: flex; flex-direction: column; align-items: center; gap: 5px; opacity: 0; white-space: nowrap; }
+.dc3-name b { font: 900 26px/1 'Saira Condensed', sans-serif; text-transform: uppercase; letter-spacing: .04em; text-shadow: 0 0 18px var(--glow, rgba(242, 205, 92, .7)); }
+.dc3.open .dc3-name { animation: dcname .55s .15s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes dcname { 0% { opacity: 0; transform: translateY(14px) scale(.7); } 100% { opacity: 1; transform: none; } }
+.dc3-hint { position: absolute; top: calc(100% + 14px); font: 800 15px 'Saira Condensed', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #fff; opacity: 0; white-space: nowrap; }
+.dc3.tease .dc3-hint { animation: dchint .5s ease-in-out infinite alternate; }
+.dc3.special.tease .dc3-hint { color: var(--ovr, #ffe08a); text-shadow: 0 0 14px var(--glow); }
+.dc3.open .dc3-hint { display: none; }
+@keyframes dchint { from { opacity: .35; transform: scale(.96); } to { opacity: 1; transform: scale(1.04); } }
+.draw.quake .draw-in { animation: dquake .45s ease-in-out; }
+@keyframes dquake { 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-4px, -2px); } 80% { transform: translate(3px, 3px); } }
+.draw .dc3.special.open::after { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 30%, var(--glow), transparent 60%); animation: dcflash .9s ease-out both; }
+@keyframes dcflash { 0% { opacity: .9; } 100% { opacity: 0; } }
+.draw.carding .pot { opacity: .12; transform: scale(.8); }

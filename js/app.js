@@ -1343,7 +1343,7 @@ function openDraw(t, { onDone = null, replay = false } = {}) {
     const tm = setTimeout(f, ms / speed); wakers.add(f);
   });
   $('#dr-fast').onclick = e => { speed = speed === 1 ? 2.5 : 1; e.currentTarget.classList.toggle('on', speed > 1); e.currentTarget.textContent = speed > 1 ? '🐢 Normal' : '⚡ Schneller'; };
-  $('#dr-skip').onclick = () => { skip = true; wakers.forEach(f => f()); };
+  $('#dr-skip').onclick = () => { skip = true; wakers.forEach(f => f()); el.querySelectorAll('.dc3, .dc3-spin').forEach(n => n.getAnimations().forEach(an => an.finish())); };
   const close = () => { el.classList.add('out'); document.body.classList.remove('noscroll'); setTimeout(() => el.remove(), 350); };
   const fill = x => {
     const sl = $(`[data-s="${x.bi}-${x.si}"]`), u = userById(x.id);
@@ -1359,20 +1359,38 @@ function openDraw(t, { onDone = null, replay = false } = {}) {
       if (skip) { fill(x); continue; }
       if (x.step !== lastStep) { lastStep = x.step; lbl.textContent = x.step; lbl.classList.remove('pop'); void lbl.offsetWidth; lbl.classList.add('pop'); }
       box.classList.add('target'); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      pot.classList.add('shake'); await wait(1000); pot.classList.remove('shake');
-      reveal.innerHTML = '<div class="dball"><span>?</span></div>'; await wait(800);
+      pot.classList.add('shake'); await wait(900); pot.classList.remove('shake');
       if (skip) { reveal.innerHTML = ''; box.classList.remove('target'); fill(x); continue; }
-      const u = userById(x.id);
-      reveal.innerHTML = `<div class="dcard"><div class="dflash"></div>${avatar(u, 'xl')}<b>${esc(dname(u))}</b><span class="dgrp">${esc(x.tag)}</span></div>`;
-      await wait(x.si > 0 && P.vs ? 1700 : 1300);
-      const card = reveal.querySelector('.dcard'), sl = $(`[data-s="${x.bi}-${x.si}"]`);
+      // Karten-Reveal: Karte fliegt verdeckt aus dem Topf, dreht sich wild (nur die Silhouette ist zu erkennen),
+      // wird langsamer, das Licht verrät die Kartenfarbe … dann Blitz und die Karte steht da.
+      const u = userById(x.id), tier = cardInfo(x.id).tier, special = ['goat', 'icon', 'honor', 'hero', 'inform'].includes(tier);
+      reveal.innerHTML = `<div class="dc3 fut-${tier}${special ? ' special' : ''}">
+        <div class="dc3-beams"></div><div class="dc3-ring"></div>
+        <div class="dc3-spin"><div class="dc3-face dc3-front sil">${playerCard(u, { link: false })}</div>
+          <div class="dc3-face dc3-back"><img src="img/logo.svg" alt=""><span>GOATCUP</span></div></div>
+        <div class="dc3-sparks">${Array.from({ length: 18 }, (_, k) => `<i style="--a:${k * 20 + rnd(-8, 8)}deg;--l:${rnd(70, 150).toFixed(0)}px;--d:${rnd(0, .15).toFixed(2)}s"></i>`).join('')}</div>
+        <div class="dc3-name"><b>${esc(dname(u))}</b><span class="dgrp">${esc(x.tag)}</span></div></div>`;
+      el.classList.add('carding');
+      const dc = reveal.querySelector('.dc3'), spin = dc.querySelector('.dc3-spin'), front = dc.querySelector('.dc3-front');
+      const T = (special ? 3400 : 2400) / speed, turns = special ? 9 : 6;
+      dc.animate([{ transform: 'translateY(90px) scale(.2)', opacity: 0 }, { transform: 'translateY(-6px) scale(1.04)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }],
+        { duration: 500 / speed, easing: 'cubic-bezier(.2,1.2,.4,1)', fill: 'both' });
+      setTimeout(() => dc.classList.add('tease'), T * .55);
+      if (!skip) await spin.animate([{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${turns * 360}deg)` }],
+        { duration: T, easing: 'cubic-bezier(.12,.75,.25,1)', fill: 'forwards' }).finished.catch(() => {});
+      if (skip) { reveal.innerHTML = ''; el.classList.remove('carding'); box.classList.remove('target'); fill(x); continue; }
+      front.classList.remove('sil'); dc.classList.add('open');
+      navigator.vibrate?.(special ? [40, 60, 120] : 40);
+      if (special) { el.classList.add('quake'); setTimeout(() => el.classList.remove('quake'), 500); }
+      await wait(x.si > 0 && P.vs ? 2000 : 1700);
+      const card = reveal.querySelector('.dc3'), sl = $(`[data-s="${x.bi}-${x.si}"]`);
       if (!skip && card && sl) {
         const a = card.getBoundingClientRect(), b = sl.getBoundingClientRect();
         await card.animate([{ transform: 'none', opacity: 1 },
           { transform: `translate(${b.left + b.width / 2 - (a.left + a.width / 2)}px, ${b.top + b.height / 2 - (a.top + a.height / 2)}px) scale(.25)`, opacity: .3 }],
           { duration: 600 / speed, easing: 'cubic-bezier(.55, 0, .75, .4)', fill: 'forwards' }).finished;
       }
-      reveal.innerHTML = ''; fill(x);
+      reveal.innerHTML = ''; el.classList.remove('carding'); fill(x);
       if (P.vs && x.si === 1) { box.classList.add('match'); setTimeout(() => box.classList.remove('match'), 900); }
       box.classList.remove('target');
       await wait(350);
