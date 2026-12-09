@@ -1015,3 +1015,75 @@ html, body { overflow-x: clip; }
 .lc-by { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }
 .lc-by a { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-weight: 700; }
 .lc-by span { color: var(--muted); font-size: 12px; font-style: italic; }
+
+/* ================= Favoriten (über dem Turnierbaum) */
+.fav { margin: 0 0 14px; }
+.fav-h { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.fav-h b { font: 800 14px 'Saira Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); }
+.fav-h small { color: var(--muted); font-size: 11.5px; }
+.fav-cfg { margin-left: auto; background: none; border: 0; font-size: 15px; cursor: pointer; opacity: .75; padding: 2px 4px; }
+.fav-cfg:hover { opacity: 1; }
+.fav-off { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
+.fav-list { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scroll-snap-type: x proximity; scrollbar-width: none; }
+.fav-list::-webkit-scrollbar { display: none; }
+.fav-it { position: relative; flex: none; width: 78px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 6px 7px; scroll-snap-align: start;
+  border-radius: 12px 12px 22px 22px; color: var(--ovr, #f3d98b); background: var(--bgc); box-shadow: inset 0 0 0 1.5px var(--ln), 0 3px 10px rgba(0, 0, 0, .4); overflow: hidden; }
+.fav-it::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(0, 0, 0, .55)); pointer-events: none; }
+.fav-it > * { position: relative; z-index: 1; }
+.fav-it .rk-wrap { transform: scale(.85); margin: -3px 0 -4px; }
+.fav-pos { position: absolute; left: 6px; top: 4px; font: 800 11px 'Saira Condensed', sans-serif; opacity: .8; }
+.fav-nm { max-width: 100%; font: 800 13px/1 'Saira Condensed', sans-serif; text-transform: uppercase; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.fav-q { font: 800 15px/1 'Saira Condensed', sans-serif; color: #fff; background: rgba(0, 0, 0, .45); padding: 2px 8px; border-radius: 99px; }
+.fav-it.fut-gold .fav-nm, .fav-it.fut-icon .fav-nm { color: #2a1f03; text-shadow: none; }
+.fav-it.fut-gold::after, .fav-it.fut-icon::after { background: linear-gradient(180deg, transparent 50%, rgba(0, 0, 0, .25)); }
+
+/* ================= Wettquoten (unter dem Turnierbaum) */
+.bets { margin-top: 14px; padding: 12px; border-radius: var(--r); border: 1px solid var(--line); background: rgba(255, 255, 255, .025); }
+.bets-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.bets-h b { font: 800 14px 'Saira Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); }
+.wallet { font: 800 15px 'Saira Condensed', sans-serif; padding: 3px 10px; border-radius: 99px; background: rgba(255, 215, 80, .12); border: 1px solid rgba(255, 215, 80, .35); color: #ffe08a; white-space: nowrap; }
+.wallet small { font: 500 11px 'Inter', sans-serif; color: var(--muted); }
+.bet-row + .bet-row { border-top: 1px solid var(--line); }
+.bet-row { padding: 7px 0; }
+.bet-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+.bet-meta em { font-style: normal; font-weight: 700; }
+.bet-mine { color: #ffe08a; }
+.bet-own { color: var(--muted); }
+.bet-odds { display: flex; gap: 6px; }
+.odd { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 9px; border-radius: 10px; cursor: pointer;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--glow, rgba(255, 255, 255, .2)) 30%, transparent), rgba(255, 255, 255, .03)); border: 1px solid var(--line); color: var(--text); font: inherit; transition: transform .12s, border-color .2s; }
+.odd[data-pick="draw"] { flex: 0 0 64px; justify-content: center; flex-direction: column; gap: 0; }
+.odd small { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.odd b { font: 800 15px 'Saira Condensed', sans-serif; color: #ffe08a; }
+.odd:not(:disabled):hover, .odd:not(:disabled):active { border-color: var(--gold); transform: translateY(-1px); }
+.odd.on { border-color: #ffd54a; box-shadow: 0 0 0 1px #ffd54a, 0 0 14px rgba(255, 213, 74, .35); }
+.odd:disabled { cursor: default; opacity: .55; }
+.bet-done { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.bet-done span { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: rgba(255, 255, 255, .05); }
+.bet-done .won { color: #6ee7a8; } .bet-done .lost { color: #ff8a8f; }
+.bet-board { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.bet-board small { color: var(--muted); width: 100%; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+.bet-board b { color: #ffe08a; }
+.bet-note { margin: 8px 0 0; font-size: 10.5px; color: var(--muted); text-align: center; opacity: .8; }
+/* Wett-Fenster */
+.bet-m { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 6px 0 12px; }
+.bet-m > div { display: flex; flex-direction: column; align-items: center; gap: 5px; font-weight: 700; font-size: 14px; opacity: .55; transition: opacity .2s; }
+.bet-m > div.on { opacity: 1; }
+.bet-m > div.on .av { box-shadow: 0 0 0 3px #ffd54a; }
+.bet-m em { font-style: normal; color: var(--muted); font-weight: 700; }
+.bet-m-pick { text-align: center; margin-bottom: 12px; font-size: 14px; }
+.bet-m-pick b { color: #ffe08a; }
+.bet-m-pick small { display: block; color: var(--muted); font-size: 12px; }
+.bet-quick { margin: -4px 0 8px; }
+.bet-win { text-align: center; font-size: 14px; margin: 4px 0 12px; }
+.bet-win b { color: #6ee7a8; font: 800 18px 'Saira Condensed', sans-serif; }
+.fv-list { display: flex; flex-direction: column; margin: 8px 0 12px; }
+.fv-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+.fv-row span { flex: 1; font-weight: 600; }
+.fv-row input { width: 82px; padding: 8px 10px; text-align: center; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; font-size: 15px; }
+.bet-row { padding: 5px 0; }
+.bet-meta { margin-bottom: 3px; }
+.odd { padding: 5px 8px; border-radius: 9px; }
+.odd b { font-size: 14px; }
+.odd small { font-size: 11.5px; }
+.odd[data-pick="draw"] { flex-basis: 56px; }

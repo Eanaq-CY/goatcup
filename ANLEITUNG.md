@@ -97,6 +97,12 @@ Die Werte (Startwert, Punkte) stehen in `js/app.js` in der Konstante `ELO` und l
 
 Bekommt man eine neue Spezialkarte, startet beim nächsten Öffnen des eigenen Profils eine kurze Pack-Opening-Animation.
 
+## Wetten & Favoriten (nur während ein Turnier läuft)
+Auf der Startseite erscheinen beim laufenden Turnier:
+- **⭐ Favoriten** über dem Turnierbaum: Quote auf den Turniersieg für alle, die noch im Rennen sind (automatisch aus der Elo). Admins können über ⚙️ einzelne Quoten selbst festlegen oder die Liste ausblenden.
+- **🎲 Wettquoten** unter dem Turnierbaum: Quoten für die nächsten Spiele (in Gruppen-/Ligaspielen auch „Remis“). Angemeldete Spieler tippen per Klick auf eine Quote und setzen **Goat-Coins** (🪙, Spielgeld ohne echten Wert). Jeder startet pro Turnier mit 100 🪙, die Quote wird beim Setzen festgeschrieben, auf eigene Spiele kann man nicht wetten. Sobald das Ergebnis eingetragen ist, wird automatisch ausgezahlt; darunter stehen die besten Tipper.
+- Dafür müssen die aktuellen `firestore.rules` (Abschnitt `bets`) in der Firebase-Konsole veröffentlicht sein.
+
 ## Le Cup (Interview)
 Eigener Tab **„Le Cup“** unten links neben Profil. Alle können das Interview lesen, bearbeiten kann nur ein Admin:
 **Le Cup → ✏️ Bearbeiten** → Titel, Einleitung, Fragen anlegen (＋ Frage hinzufügen, ↑ ↓ verschieben, 🗑 löschen) und unter jeder Frage bei „Antworten der Spieler“ die Antwort jedes Spielers eintragen → **💾 Speichern**.

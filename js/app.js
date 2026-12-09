@@ -2,7 +2,7 @@ import { initDB, db, DEMO, errMsg } from './db.js';
 import * as B from './bracket.js';
 
 // ================================================================ State
-const S = { users: {}, tournaments: [], lecup: null, me: null, ready: false, authReady: false, error: null };
+const S = { users: {}, tournaments: [], lecup: null, bets: [], me: null, ready: false, authReady: false, error: null };
 let ST = {}; // berechnete Statistiken
 const app = document.getElementById('app');
 const modalEl = document.getElementById('modal');
@@ -574,7 +574,7 @@ function pageHome() {
     else if (cur.format === 'groups') body = groupsHTML(cur, false);
     else body = llHTML(cur);
     h += section(running ? `<span class="dot"></span>${esc(cur.name)}` : `Letztes Turnier: ${esc(cur.name)}`,
-      body, `<a class="link" href="#/turnier/${cur.id}">Details →</a>`);
+      (running ? favHTML(running) : '') + body + (running ? betsHTML(running) : ''), `<a class="link" href="#/turnier/${cur.id}">Details →</a>`);
     if (next.length) h += section('Nächste Spiele', `<div class="list">${next.map(m => matchRow({ t: running, m }, true)).join('')}</div>`);
   }
   const recent = allPlayedMatches().slice(0, 5);
@@ -583,7 +583,139 @@ function pageHome() {
   const rk = eloRanking().filter(x => x.s.tournaments > 0).slice(0, 5);
   if (rk.length) h += section('Ewige Tabelle', rankTable(rk), '<a class="link" href="#/spieler">Alle →</a>');
   if (isAdmin() && cur) h += `<a class="btn block big-btn new-btn" href="#/neu">＋ Neues Turnier</a>`;
-  return { html: h, mount() { if (tick.length) startTicker(tick); } };
+  return { html: h, mount() {
+    if (tick.length) startTicker(tick);
+    if (!running) return;
+    document.getElementById('fav-cfg')?.addEventListener('click', () => openFavEditor(running));
+    app.querySelectorAll('[data-bet]').forEach(b => b.onclick = () => openBet(running, b.dataset.bet, b.dataset.pick));
+  } };
+}
+
+// ================================================================ Wetten & Favoriten (Spielgeld „Goat-Coins“, nur bei laufendem Turnier)
+const BET_START = 100, COIN = '🪙';
+const r2 = x => Math.round(x * 100) / 100;
+const fmtOdds = x => (+x).toFixed(2).replace('.', ',');
+const strength = id => eloOf(id).raw;
+const toOdds = (p, max = 15) => Math.min(max, Math.max(1.05, r2(0.93 / Math.max(p, 0.001))));
+const drawable = m => m.round === 'g' || m.round === 's';
+// Quote aus dem Elo-Unterschied; in Gruppen-/Ligaspielen zusätzlich Unentschieden
+function matchOdds(m) {
+  let p1 = 1 / (1 + Math.pow(10, (strength(m.p2) - strength(m.p1)) / 60)), p2 = 1 - p1, pd = 0;
+  if (drawable(m)) { pd = 0.24 * (1 - Math.abs(p1 - p2)); p1 *= 1 - pd; p2 *= 1 - pd; }
+  return { [m.p1]: toOdds(p1), [m.p2]: toOdds(p2), draw: pd ? toOdds(pd) : null };
+}
+function betState(t, b) {
+  const m = B.findMatch(t, b.mid);
+  if (!m || !B.isPlayable(m)) return 'void';
+  if (!B.isPlayed(m)) return 'open';
+  return (b.pick === 'draw' ? !m.winner : m.winner === b.pick) ? 'won' : 'lost';
+}
+const betWin = b => Math.round(b.stake * b.odds);
+function wallet(t, uid) {
+  let bal = BET_START, open = 0, n = 0;
+  for (const b of S.bets) if (b.tid === t.id && b.uid === uid) {
+    const st = betState(t, b); n++;
+    if (st === 'open') { bal -= b.stake; open += b.stake; }
+    else if (st === 'won') bal += betWin(b) - b.stake;
+    else if (st === 'lost') bal -= b.stake;
+  }
+  return { bal, open, n, total: bal + open };
+}
+const myUid = () => (S.me?.uid && S.users[S.me.uid] ? S.me.uid : null);
+const myBet = (t, mid) => S.bets.find(b => b.tid === t.id && b.mid === mid && b.uid === myUid());
+
+// Favoriten: Turniersieg-Quote aller noch nicht ausgeschiedenen Spieler (Admin kann einzelne Quoten überschreiben)
+function eliminated(t) {
+  const out = new Set();
+  for (const m of t.matches || []) if (m.round !== 'p3' && B.isPlayed(m) && m.winner) { const l = B.loser(m); if (l) out.add(l); }
+  if (t.koPlayers) for (const p of t.players) if (!t.koPlayers.includes(p)) out.add(p);
+  return out;
+}
+function favorites(t, manual = true) {
+  const out = eliminated(t), alive = (t.players || []).filter(p => !out.has(p) && S.users[p]);
+  const w = Object.fromEntries(alive.map(id => [id, Math.pow(10, strength(id) / 80)]));
+  const sum = Object.values(w).reduce((a, b) => a + b, 0) || 1, man = manual ? t.fav?.odds || {} : {};
+  return alive.map(id => ({ id, odds: +man[id] > 1 ? +man[id] : Math.min(99, Math.max(1.1, r2(0.9 / (w[id] / sum)))), manual: +man[id] > 1 }))
+    .sort((a, b) => a.odds - b.odds || dname(S.users[a.id]).localeCompare(dname(S.users[b.id])));
+}
+function favHTML(t) {
+  if (t.fav?.show === false) return isAdmin() ? '<div class="fav-off">⭐ Favoritenliste ausgeblendet · <button class="link-btn2" id="fav-cfg">einstellen</button></div>' : '';
+  const f = favorites(t).slice(0, 6); if (!f.length) return '';
+  return `<div class="fav"><div class="fav-h"><b>⭐ Favoriten</b><small>Quote auf den Turniersieg</small>${isAdmin() ? '<button class="fav-cfg" id="fav-cfg" aria-label="Favoriten einstellen">⚙️</button>' : ''}</div>
+    <div class="fav-list">${f.map((x, i) => { const c = cardInfo(x.id); return `<a class="fav-it fut-${c.tier}" href="#/spieler/${x.id}">
+      <span class="fav-pos">${i + 1}</span><span class="rk-wrap"><span class="rk-elo${c.ovr >= 100 ? ' x3' : ''}"><b>${c.ovr}</b><i>ELO</i></span></span>
+      <span class="fav-nm">${esc(dname(S.users[x.id]))}</span><span class="fav-q">${fmtOdds(x.odds)}</span></a>`; }).join('')}</div></div>`;
+}
+function betsHTML(t) {
+  const open = B.allMatches(t).filter(m => B.isPlayable(m) && !B.isPlayed(m)), me = myUid(), w = me ? wallet(t, me) : null;
+  const rows = open.slice(0, 4).map(m => {
+    const o = matchOdds(m), mb = myBet(t, m.id), own = me && (m.p1 === me || m.p2 === me);
+    const btn = (pick, label, c) => `<button class="odd${mb?.pick === pick ? ' on' : ''}${c ? ' fut-' + c : ''}" data-bet="${m.id}" data-pick="${pick}"${own || !me ? ' disabled' : ''}>
+      <small>${label}</small><b>${fmtOdds(o[pick])}</b></button>`;
+    return `<div class="bet-row"><div class="bet-meta"><span>${esc(B.matchLabel(t, m))}</span>${mb ? `<em class="bet-mine">Dein Tipp: ${mb.stake} ${COIN}</em>` : own ? '<em class="bet-own">Dein Spiel</em>' : ''}</div>
+      <div class="bet-odds">${btn(m.p1, esc(dname(S.users[m.p1])), cardInfo(m.p1).tier)}${o.draw ? btn('draw', 'Remis') : ''}${btn(m.p2, esc(dname(S.users[m.p2])), cardInfo(m.p2).tier)}</div></div>`;
+  });
+  const mine = me ? S.bets.filter(b => b.tid === t.id && b.uid === me && betState(t, b) !== 'open' && betState(t, b) !== 'void') : [];
+  const board = [...new Set(S.bets.filter(b => b.tid === t.id).map(b => b.uid))].filter(id => S.users[id])
+    .map(id => ({ id, ...wallet(t, id) })).sort((a, b) => b.total - a.total).slice(0, 3);
+  if (!rows.length && !board.length) return '';
+  return `<div class="bets">
+    <div class="bets-h"><b>🎲 Wettquoten</b>${w ? `<span class="wallet">${w.bal} ${COIN}${w.open ? `<small> + ${w.open} im Spiel</small>` : ''}</span>` : '<a class="link" href="#/profil">Anmelden &amp; mitwetten →</a>'}</div>
+    ${rows.length ? rows.join('') : '<p class="hint">Gerade keine offenen Spiele.</p>'}
+    ${mine.length ? `<div class="bet-done">${mine.slice(-4).reverse().map(b => { const st = betState(t, b); return `<span class="${st}">${st === 'won' ? `✅ +${betWin(b) - b.stake}` : `❌ −${b.stake}`} ${COIN} · ${b.pick === 'draw' ? 'Remis' : esc(dname(S.users[b.pick]))}</span>`; }).join('')}</div>` : ''}
+    ${board.length ? `<div class="bet-board"><small>Beste Tipper</small>${board.map((x, i) => `<span>${['🥇', '🥈', '🥉'][i]} ${esc(dname(S.users[x.id]))} <b>${x.total} ${COIN}</b></span>`).join('')}</div>` : ''}
+    <p class="bet-note">Spielgeld ohne echten Wert · jeder startet pro Turnier mit ${BET_START} ${COIN}</p></div>`;
+}
+function openBet(t, mid, pick) {
+  const me = myUid(); if (!me) return toast('Zum Wetten bitte anmelden.', 'err');
+  const m = B.findMatch(t, mid); if (!m || !B.isPlayable(m) || B.isPlayed(m)) return toast('Auf dieses Spiel kann nicht mehr gewettet werden.', 'err');
+  if (m.p1 === me || m.p2 === me) return toast('Auf eigene Spiele kannst du nicht wetten.', 'err');
+  const o = matchOdds(m), q = o[pick], old = myBet(t, mid), avail = wallet(t, me).bal + (old ? old.stake : 0);
+  if (!q) return;
+  if (avail < 1) return toast(`Kein Guthaben mehr – warte auf die Ergebnisse deiner offenen Tipps.`, 'err');
+  const a = S.users[m.p1], b = S.users[m.p2], pickName = pick === 'draw' ? 'Unentschieden' : dname(S.users[pick]);
+  showModal(`<h2>🎲 Tipp abgeben</h2>
+    <div class="bet-m"><div class="${pick === m.p1 ? 'on' : ''}">${avatar(a, 'md')}<span>${esc(dname(a))}</span></div><em>vs</em><div class="${pick === m.p2 ? 'on' : ''}">${avatar(b, 'md')}<span>${esc(dname(b))}</span></div></div>
+    <div class="bet-m-pick">Dein Tipp: <b>${esc(pickName)}</b> · Quote <b>${fmtOdds(q)}</b>${old && old.pick !== pick ? '<small>(ersetzt deinen bisherigen Tipp)</small>' : ''}</div>
+    <label class="field"><span>Einsatz <small>verfügbar: ${avail} ${COIN}</small></span><input type="number" id="bt-stake" min="1" max="${avail}" inputmode="numeric" value="${old ? Math.min(old.stake, avail) : Math.min(10, avail)}"></label>
+    <div class="chips bet-quick">${[5, 10, 25, 50].filter(v => v < avail).map(v => `<button type="button" class="chip" data-v="${v}">${v}</button>`).join('')}<button type="button" class="chip" data-v="${avail}">Alles (${avail})</button></div>
+    <p class="bet-win">Möglicher Gewinn: <b id="bt-win"></b></p>
+    <div class="btn-row"><button class="btn" id="bt-ok">✓ Tipp setzen</button>${old ? '<button class="btn ghost danger" id="bt-del">Tipp zurückziehen</button>' : ''}</div>
+    <p class="hint">Spielgeld ohne echten Wert. Die Quote wird beim Setzen festgeschrieben. Ändern geht, bis das Ergebnis eingetragen ist.</p>`, root => {
+    const inp = root.querySelector('#bt-stake'), win = root.querySelector('#bt-win');
+    const upd = () => { const v = Math.max(0, Math.min(avail, parseInt(inp.value, 10) || 0)); win.textContent = v ? `${Math.round(v * q)} ${COIN}` : '–'; };
+    inp.oninput = upd; upd();
+    root.querySelectorAll('.bet-quick .chip').forEach(c => c.onclick = () => { inp.value = c.dataset.v; upd(); });
+    root.querySelector('#bt-ok').onclick = async () => {
+      const stake = parseInt(inp.value, 10);
+      if (!(stake >= 1 && stake <= avail)) return toast(`Einsatz zwischen 1 und ${avail} ${COIN}.`, 'err');
+      if (await run(() => db.saveBet({ tid: t.id, mid, uid: me, pick, stake, odds: q, at: Date.now() }), `Tipp gesetzt: ${stake} ${COIN} auf ${pickName}`)) closeModal();
+    };
+    const del = root.querySelector('#bt-del');
+    if (del) del.onclick = async () => { if (await run(() => db.deleteBet(t.id, mid, me), 'Tipp zurückgezogen')) closeModal(); };
+  });
+}
+function openFavEditor(t) {
+  const auto = favorites(t, false);
+  showModal(`<h2>⭐ Favoriten einstellen</h2>
+    <label class="switch"><input type="checkbox" id="fv-show"${t.fav?.show === false ? '' : ' checked'}><span></span>Favoritenliste auf der Startseite zeigen</label>
+    <p class="hint">Leeres Feld = Quote automatisch aus der Elo. Trag eine eigene Quote ein (z. B. 2,5), um sie zu überschreiben. Ausgeschiedene Spieler fallen automatisch raus, und ohne laufendes Turnier ist die Liste nie sichtbar.</p>
+    <div class="fv-list">${auto.map(x => `<label class="fv-row">${avatar(S.users[x.id], 'sm')}<span>${esc(dname(S.users[x.id]))}</span>
+      <input type="text" inputmode="decimal" data-fv="${x.id}" placeholder="${fmtOdds(x.odds)}" value="${t.fav?.odds?.[x.id] ? fmtOdds(t.fav.odds[x.id]) : ''}"></label>`).join('')}</div>
+    <div class="btn-row"><button class="btn" id="fv-save">Speichern</button><button class="btn ghost" id="fv-reset">↺ Alle automatisch</button></div>`, root => {
+    root.querySelector('#fv-reset').onclick = () => root.querySelectorAll('[data-fv]').forEach(i => i.value = '');
+    root.querySelector('#fv-save').onclick = async () => {
+      const odds = {};
+      for (const i of root.querySelectorAll('[data-fv]')) {
+        if (!i.value.trim()) continue;
+        const v = parseFloat(i.value.replace(',', '.'));
+        if (!(v > 1 && v <= 99)) return toast('Quoten müssen zwischen 1,01 und 99 liegen.', 'err');
+        odds[i.dataset.fv] = r2(v);
+      }
+      const t2 = structuredClone(t); t2.fav = { show: root.querySelector('#fv-show').checked, odds };
+      if (await run(() => db.saveTournament(t2), 'Favoriten gespeichert')) closeModal();
+    };
+  });
 }
 
 // ================================================================ Le Cup – Interview (Fragen & Antworten)
@@ -1425,6 +1557,6 @@ document.addEventListener('click', e => {
 
 render();
 initDB(
-  data => { S.users = data.users; S.tournaments = data.tournaments; S.lecup = data.lecup || null; S.error = data.error || null; S.ready = true; render(false); },
+  data => { S.users = data.users; S.tournaments = data.tournaments; S.lecup = data.lecup || null; S.bets = data.bets || []; S.error = data.error || null; S.ready = true; render(false); },
   me => { S.me = me; S.authReady = true; render(false); }
 ).catch(e => { S.ready = true; S.error = 'Datenbank konnte nicht geladen werden: ' + errMsg(e); render(); });

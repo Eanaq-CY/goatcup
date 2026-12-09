@@ -40,16 +40,18 @@ async function firebaseBackend() {
   const app = initializeApp(firebaseConfig);
   const auth = A.getAuth(app);
   const fs = F.getFirestore(app);
-  let users = {}, tours = [], gotU = false, gotT = false;
+  let users = {}, tours = [], bets = [], gotU = false, gotT = false;
 
   return {
     start(onData, onAuth) {
       // Le Cup (Interview) liegt als Sonder-Dokument in „tournaments“ – so gelten die bestehenden Regeln (alle lesen, Admin schreibt)
       const split = () => ({ tournaments: tours.filter(t => t.kind !== 'lecup'), lecup: tours.find(t => t.kind === 'lecup') || null });
-      const emit = () => { if (gotU && gotT) onData({ users, ...split() }); };
-      const fail = e => { console.error(e); onData({ users, ...split(), error: errMsg(e) }); };
+      const emit = () => { if (gotU && gotT) onData({ users, ...split(), bets }); };
+      const fail = e => { console.error(e); onData({ users, ...split(), bets, error: errMsg(e) }); };
       F.onSnapshot(F.collection(fs, 'users'), s => { users = {}; s.forEach(d => users[d.id] = { ...d.data(), id: d.id }); gotU = true; emit(); }, fail);
       F.onSnapshot(F.collection(fs, 'tournaments'), s => { tours = []; s.forEach(d => tours.push({ ...d.data(), id: d.id })); gotT = true; emit(); }, fail);
+      // Wetten: Fehler hier (z. B. Regeln noch nicht veröffentlicht) dürfen den Rest der Seite nicht blockieren
+      F.onSnapshot(F.collection(fs, 'bets'), s => { bets = []; s.forEach(d => bets.push({ ...d.data(), id: d.id })); emit(); }, e => console.warn('Wetten nicht lesbar:', e.code || e));
       A.onAuthStateChanged(auth, u => {
         const name = u?.email?.split('@')[0];
         onAuth(u ? { uid: u.uid, username: name, isAdmin: isAdminName(name) } : null);
@@ -72,6 +74,8 @@ async function firebaseBackend() {
     deleteUser: id => F.deleteDoc(F.doc(fs, 'users', id)),
     saveTournament: t => F.setDoc(F.doc(fs, 'tournaments', t.id), JSON.parse(JSON.stringify(t))),
     deleteTournament: id => F.deleteDoc(F.doc(fs, 'tournaments', id)),
+    saveBet: b => F.setDoc(F.doc(fs, 'bets', `${b.tid}_${b.mid}_${b.uid}`), b),
+    deleteBet: (tid, mid, uid) => F.deleteDoc(F.doc(fs, 'bets', `${tid}_${mid}_${uid}`)),
     saveLeCup: doc => F.setDoc(F.doc(fs, 'tournaments', LECUP_ID), JSON.parse(JSON.stringify({ ...doc, kind: 'lecup' }))),
   };
 }
@@ -79,14 +83,15 @@ async function firebaseBackend() {
 // ---------------------------------------------------------------- Demo (localStorage)
 function localBackend() {
   const KEY = 'goatcup-demo-v1', SK = 'goatcup-demo-session';
-  const empty = () => ({ users: {}, tournaments: {}, accounts: {} });
+  const empty = () => ({ users: {}, tournaments: {}, accounts: {}, bets: {} });
   let d;
   try { d = JSON.parse(localStorage.getItem(KEY)) || empty(); } catch { d = empty(); }
   let onD = () => {}, onA = () => {};
   const getSession = () => { try { return localStorage.getItem(SK); } catch { return null; } };
   const setSession = v => { try { v ? localStorage.setItem(SK, v) : localStorage.removeItem(SK); } catch {} };
   const emit = () => { const all = Object.values(structuredClone(d.tournaments));
-    onD({ users: structuredClone(d.users), tournaments: all.filter(t => t.kind !== 'lecup'), lecup: all.find(t => t.kind === 'lecup') || null }); };
+    onD({ users: structuredClone(d.users), tournaments: all.filter(t => t.kind !== 'lecup'), lecup: all.find(t => t.kind === 'lecup') || null,
+      bets: Object.entries(d.bets || {}).map(([id, b]) => ({ ...structuredClone(b), id })) }); };
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { throw new Error('Gerätespeicher voll (Demo-Modus).'); }
     emit();
@@ -121,6 +126,8 @@ function localBackend() {
     async deleteUser(id) { delete d.users[id]; save(); },
     async saveTournament(t) { d.tournaments[t.id] = structuredClone(t); save(); },
     async deleteTournament(id) { delete d.tournaments[id]; save(); },
+    async saveBet(b) { (d.bets ||= {})[`${b.tid}_${b.mid}_${b.uid}`] = structuredClone(b); save(); },
+    async deleteBet(tid, mid, uid) { delete d.bets?.[`${tid}_${mid}_${uid}`]; save(); },
     async saveLeCup(doc) { d.tournaments[LECUP_ID] = { ...structuredClone(doc), id: LECUP_ID, kind: 'lecup' }; save(); },
     async resetAll() { d = empty(); setSession(null); save(); onA(null); },
   };
