@@ -817,8 +817,12 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .elo-cap b:first-child { font: 800 15px 'Saira Condensed', sans-serif; color: #f3d98b; }
 
 /* Hall of Fame im Kartenstil */
-.hof { gap: 8px; padding-top: 12px; }
 .hof-card { width: 100%; display: flex; justify-content: center; padding: 2px 4px 0; }
-.hof-card .fut { width: 92%; }
+.hof-card .fut { width: 64%; max-width: 120px; }
+.hof { padding: 10px 8px 9px; gap: 5px; }
+.hof-t { font-size: 11.5px; letter-spacing: .06em; }
+.hof-t span { font-size: 13px; }
+.hof-n b { font-size: 22px; }
+.hof-n span, .hof small, .hof-also { font-size: 11px; }
 .hof.fame { box-shadow: inset 0 0 30px rgba(233, 200, 98, .15); }
 .hof.shame .hof-card .fut { --rot: -2deg; }
