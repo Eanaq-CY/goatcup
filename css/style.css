@@ -1009,3 +1009,9 @@ html, body { overflow-x: clip; }
 .lc-bar .btn { flex: 1; }
 .lc-ans-ed textarea { padding: 10px 12px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; outline: none; font-size: 15px; }
 .lc-ans-ed textarea:focus { border-color: var(--gold); }
+
+/* Rolle Jean-Remy Cornemuse */
+.pill.reporter { text-transform: none; font-size: 13px; background: rgba(120, 160, 255, .14); color: #b9ccff; border: 1px solid rgba(120, 160, 255, .4); }
+.lc-by { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }
+.lc-by a { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-weight: 700; }
+.lc-by span { color: var(--muted); font-size: 12px; font-style: italic; }

@@ -14,6 +14,12 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('admin', false) == true);
     }
+    // Rolle „Jean-Remy Cornemuse“: Feld lecup == true im eigenen Profil (kann nur ein Admin setzen)
+    function isReporter() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('lecup', false) == true;
+    }
     function myName() {
       return request.auth.token.email.split('@')[0];
     }
@@ -38,10 +44,12 @@ service cloud.firestore {
       allow delete: if isAdmin() && resource.data.get('username', '') != 'ean';
     }
 
-    // Turniere: jeder darf lesen, nur der Admin schreiben
+    // Turniere: jeder darf lesen, nur der Admin schreiben.
+    // Ausnahme: das Le-Cup-Interview (Dokument _lecup) darf auch Jean-Remy Cornemuse speichern.
     match /tournaments/{id} {
       allow read: if true;
       allow write: if isAdmin();
+      allow create, update: if id == '_lecup' && isReporter() && request.resource.data.kind == 'lecup';
     }
   }
 }

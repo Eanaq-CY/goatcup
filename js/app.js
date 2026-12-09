@@ -10,6 +10,10 @@ const modalEl = document.getElementById('modal');
 // ================================================================ Helpers
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isAdmin = () => !!(S.me && (S.me.isAdmin || S.users[S.me.uid]?.admin));
+// Rolle „Jean-Remy Cornemuse“: darf die Le-Cup-Seite bearbeiten (Feld lecup == true, setzt nur ein Admin)
+const LC_ROLE = 'Jean-Remy Cornemuse';
+const isReporter = id => !!S.users[id]?.lecup;
+const canEditLeCup = () => isAdmin() || !!(S.me && isReporter(S.me.uid));
 const isSuper = id => (S.users[id]?.username || '') === 'ean';
 const userById = id => !id ? null : (S.users[id] || { id, name: 'Gelöschter Spieler', deleted: true });
 const dname = u => u ? (u.name || u.username || 'Unbekannt') : '—';
@@ -629,15 +633,17 @@ function startTicker(data) {
 const LC = { edit: false, draft: null, open: new Set() };
 const lcNewQ = () => ({ id: B.newId(), q: '', answers: {} });
 function pageLeCup() {
-  if (LC.edit && isAdmin()) return lcEditor();
+  if (LC.edit && canEditLeCup()) return lcEditor();
   LC.edit = false;
   const L = S.lecup, qs = (L?.questions || []).filter(q => (q.q || '').trim());
-  let h = `<div class="page-head"><h1>🎙️ Le Cup</h1>${isAdmin() ? '<button class="btn sm" id="lc-edit">✏️ Bearbeiten</button>' : ''}</div>`;
+  let h = `<div class="page-head"><h1>🎙️ Le Cup</h1>${canEditLeCup() ? '<button class="btn sm" id="lc-edit">✏️ Bearbeiten</button>' : ''}</div>`;
   if (!qs.length) {
-    h += empty('<div class="big">🎙️</div>Noch kein Interview veröffentlicht.', isAdmin() ? '<button class="btn" id="lc-edit2">Interview anlegen</button>' : '');
+    h += empty('<div class="big">🎙️</div>Noch kein Interview veröffentlicht.', canEditLeCup() ? '<button class="btn" id="lc-edit2">Interview anlegen</button>' : '');
   } else {
+    const reps = Object.values(S.users).filter(u => !u.deleted && u.lecup);
     h += `<div class="lc-hero"><div class="lc-hero-k">Das Interview</div><h2>${esc(L.title || 'Le Cup')}</h2>${L.intro ? `<p>${esc(L.intro)}</p>` : ''}
-      <small>${qs.length} ${qs.length === 1 ? 'Frage' : 'Fragen'} · ${new Set(qs.flatMap(q => lcAnswers(q).map(x => x.u.id))).size} Spieler${L.updatedAt ? ` · aktualisiert ${fmtDate(L.updatedAt)}` : ''}</small></div>`;
+      <small>${qs.length} ${qs.length === 1 ? 'Frage' : 'Fragen'} · ${new Set(qs.flatMap(q => lcAnswers(q).map(x => x.u.id))).size} Spieler${L.updatedAt ? ` · aktualisiert ${fmtDate(L.updatedAt)}` : ''}</small>
+      ${reps.length ? `<div class="lc-by">🎙️ ${reps.map(u => `<a href="#/spieler/${u.id}">${avatar(u, 'xs')}${esc(dname(u))}</a>`).join('')}<span>${LC_ROLE}</span></div>` : ''}</div>`;
     h += qs.map((q, i) => { const list = lcAnswers(q); return `<section class="lc-qcard"><h3><span class="lc-num">F${i + 1}</span>${esc(q.q)}</h3>
       ${list.length ? `<div class="rank lc-rows">${list.map(({ u, a }) => `<a class="rank-row lc-row" href="#/spieler/${u.id}">${avatar(u, 'sm')}<span class="lc-who">${esc(dname(u))}</span><span class="lc-txt">${esc(a)}</span></a>`).join('')}</div>`
         : '<p class="hint">Noch keine Antworten.</p>'}</section>`; }).join('');
@@ -806,7 +812,7 @@ function pageSpielerDetail(id) {
   const diff = s.gf - s.ga;
   let h = `<div class="profile-head">${playerCard(u, { link: false, big: true })}
     <h1 class="sr-only">${esc(dname(u))}</h1>
-    ${u.admin || isSuper(id) ? '<span class="pill admin">👑 Admin</span>' : ''}
+    ${u.admin || isSuper(id) ? '<span class="pill admin">👑 Admin</span>' : ''}${u.lecup ? `<span class="pill reporter">🎙️ ${LC_ROLE}</span>` : ''}
     <div class="sub">${u.username ? '@' + esc(u.username) : 'Gastspieler'}${u.birthdate ? ` · ${fmtBirth(u.birthdate)} (${age(u.birthdate)} J.)` : ''}</div>
     ${isAdmin() || S.me?.uid === id ? `<button class="btn ghost sm" id="edit-p">✏️ Bearbeiten</button>` : ''}</div>`;
   h += `<div class="tiles">
@@ -822,7 +828,7 @@ function pageSpielerDetail(id) {
     <a class="rank-row" href="#/turnier/${x.t.id}"><span class="pos">${medal(x.place) || (x.place ? x.place + '.' : '⏳')}</span><span class="nm">${esc(x.t.name)}<small>${fmtDate(x.t.createdAt)}</small></span><span class="r-stats">${x.place ? placeLabel(x.place) : 'läuft'}</span></a>`).join('')}</div>`);
   const ms = [...s.matches].sort((a, b) => (b.m.playedAt || 0) - (a.m.playedAt || 0));
   h += section('Vergangene Spiele', ms.length ? `<div class="list">${ms.map(x => matchRow(x)).join('')}</div>` : empty('Noch keine Spiele.'));
-  if (isAdmin()) h += section('Admin', `<div class="btn-row"><button class="btn ghost" id="stat-p">📊 Statistik &amp; Karte</button>${u.username && !isSuper(id) ? `<button class="btn ghost" id="adm-p">${u.admin ? '⬇️ Admin-Rechte entziehen' : '👑 Zum Admin machen'}</button>` : ''}
+  if (isAdmin()) h += section('Admin', `<div class="btn-row"><button class="btn ghost" id="stat-p">📊 Statistik &amp; Karte</button>${u.username && !isSuper(id) ? `<button class="btn ghost" id="adm-p">${u.admin ? '⬇️ Admin-Rechte entziehen' : '👑 Zum Admin machen'}</button>` : ''}${u.username ? `<button class="btn ghost" id="rep-p">${u.lecup ? `🎙️ Rolle „${LC_ROLE}“ entziehen` : `🎙️ Zum ${LC_ROLE} machen`}</button>` : ''}
     ${isSuper(id) ? '' : '<button class="btn danger" id="del-p">🗑️ Spieler löschen</button>'}</div>
     ${s.adjusted ? '<p class="hint">✏️ Die Statistik dieses Spielers wurde von einem Admin angepasst.</p>' : ''}
     ${userCard(u) ? `<p class="hint">🃏 Karte manuell gesetzt: ${CARD_TYPES[userCard(u)]?.emoji || ''} ${CARD_TYPES[userCard(u)]?.name || userCard(u)}</p>` : ''}
@@ -836,6 +842,12 @@ function pageSpielerDetail(id) {
       const make = !u.admin;
       if (!confirm(make ? `${dname(u)} zum Admin machen? Admins können Turniere starten, Ergebnisse eintragen und alles ändern.` : `${dname(u)} die Admin-Rechte entziehen?`)) return;
       await run(() => db.updateUser(id, { admin: make }), make ? `${dname(u)} ist jetzt Admin 👑` : 'Admin-Rechte entzogen');
+    };
+    const rp = document.getElementById('rep-p');
+    if (rp) rp.onclick = async () => {
+      const make = !u.lecup;
+      if (!confirm(make ? `${dname(u)} zum ${LC_ROLE} machen? Er darf dann die Le-Cup-Seite (Interview) bearbeiten.` : `${dname(u)} die Rolle „${LC_ROLE}“ entziehen?`)) return;
+      await run(() => db.updateUser(id, { lecup: make }), make ? `${dname(u)} ist jetzt ${LC_ROLE} 🎙️` : 'Rolle entzogen');
     };
     const d = document.getElementById('del-p');
     if (d) d.onclick = async () => {

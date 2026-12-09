@@ -102,6 +102,8 @@ Eigener Tab **„Le Cup“** unten links neben Profil. Alle können das Intervie
 **Le Cup → ✏️ Bearbeiten** → Titel, Einleitung, Fragen anlegen (＋ Frage hinzufügen, ↑ ↓ verschieben, 🗑 löschen) und unter jeder Frage bei „Antworten der Spieler“ die Antwort jedes Spielers eintragen → **💾 Speichern**.
 Leere Fragen und leere Antworten werden beim Speichern weggelassen.
 Mit dem Schalter „Auf der Startseite durchlaufen lassen“ erscheinen die Fragen auf der Startseite zwischen GOAT-Karte und Turnier: Die Frage bleibt stehen, die Antworten wischen einzeln durch, danach kommt die nächste Frage.
+**Rolle „Jean-Remy Cornemuse“:** Ein Admin kann auf dem Profil eines Spielers (mit eigenem Konto) unter „Admin“ den Knopf **„🎙️ Zum Jean-Remy Cornemuse machen“** drücken. Dieser Spieler darf dann die Le-Cup-Seite bearbeiten – sonst nichts. Er wird im Interview oben als Redaktion angezeigt. Es kann mehrere geben.
+Dafür müssen die aktuellen `firestore.rules` in der Firebase-Konsole veröffentlicht sein (Firestore → Regeln → Inhalt komplett ersetzen → Veröffentlichen).
 Technisch liegt das Interview als Dokument `_lecup` in der Sammlung `tournaments` – dafür müssen die Firestore-Regeln nicht geändert werden.
 
 ## Vergangene Turniere nachtragen
