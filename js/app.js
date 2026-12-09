@@ -1374,8 +1374,8 @@ function openDraw(t, { onDone = null, replay = false } = {}) {
       <div class="pot"><div class="pot-glow"></div><div class="pot-balls">${seq.map(() => `<i style="--x:${rnd(14, 78).toFixed(0)}%;--y:${rnd(30, 74).toFixed(0)}%;--d:${rnd(0, 1.2).toFixed(2)}s;--h:${rnd(0, 360).toFixed(0)}"></i>`).join('')}</div><div class="pot-glass"></div><div class="pot-rim"></div></div>
       <div class="draw-reveal"></div>
     </div>
-    <div class="draw-groups${P.vs ? ' pairs' : ''}">${P.boxes.map((b, bi) => `<div class="dg${b.bye ? ' bye' : ''}" data-g="${bi}"><div class="dg-h">${b.title}</div>${Array.from({ length: b.n }, (_, si) =>
-      `${si && P.vs ? '<div class="dvs">vs</div>' : ''}<div class="dslot" data-s="${bi}-${si}"><span class="q">?</span></div>`).join('')}</div>`).join('')}</div>
+    <div class="draw-groups${P.vs ? ' pairs' : ''}${P.boxes.length === 1 ? ' g1' : ''}">${P.boxes.map((b, bi) => `<div class="dg${b.bye ? ' bye' : ''}" data-g="${bi}"><div class="dg-h">${b.title}</div><div class="dg-slots">${Array.from({ length: b.n }, (_, si) =>
+      `${si && P.vs ? '<div class="dvs">vs</div>' : ''}<div class="dslot" data-s="${bi}-${si}"><span class="q">?</span></div>`).join('')}</div></div>`).join('')}</div>
     <div class="draw-foot"><button class="btn ghost sm" id="dr-snd">${SFX.on() ? '🔊' : '🔇'}</button><button class="btn ghost sm" id="dr-fast">⚡ Schneller</button><button class="btn ghost sm" id="dr-skip">⏩ Überspringen</button></div>
   </div>`;
   document.body.appendChild(el); document.body.classList.add('noscroll');
@@ -1392,7 +1392,7 @@ function openDraw(t, { onDone = null, replay = false } = {}) {
   const close = () => { SFX.stop(); el.classList.add('out'); document.body.classList.remove('noscroll'); setTimeout(() => el.remove(), 350); };
   const fill = x => {
     const sl = $(`[data-s="${x.bi}-${x.si}"]`), u = userById(x.id);
-    sl.innerHTML = `${avatar(u, 'xs')}<span>${esc(dname(u))}</span>`; sl.classList.add('on');
+    sl.innerHTML = playerCard(u, { link: false }); sl.classList.add('on');
   };
   const balls = [...el.querySelectorAll('.pot-balls i')];
   let lastStep = '';
@@ -1441,10 +1441,11 @@ function openDraw(t, { onDone = null, replay = false } = {}) {
       const card = reveal.querySelector('.dc3'), sl = $(`[data-s="${x.bi}-${x.si}"]`);
       if (!skip && card && sl) {
         SFX.place();
-        const a = card.getBoundingClientRect(), b = sl.getBoundingClientRect();
+        card.classList.add('fly'); sl.scrollIntoView({ block: 'nearest' });
+        const a2 = card.querySelector('.dc3-spin').getBoundingClientRect(), b2 = sl.getBoundingClientRect();
         await card.animate([{ transform: 'none', opacity: 1 },
-          { transform: `translate(${b.left + b.width / 2 - (a.left + a.width / 2)}px, ${b.top + b.height / 2 - (a.top + a.height / 2)}px) scale(.25)`, opacity: .3 }],
-          { duration: 600 / speed, easing: 'cubic-bezier(.55, 0, .75, .4)', fill: 'forwards' }).finished;
+          { transform: `translate(${b2.left + b2.width / 2 - (a2.left + a2.width / 2)}px, ${b2.top + b2.height / 2 - (a2.top + a2.height / 2)}px) scale(${(b2.width / a2.width).toFixed(3)})`, opacity: 1 }],
+          { duration: 650 / speed, easing: 'cubic-bezier(.5, 0, .3, 1)', fill: 'forwards' }).finished;
       }
       reveal.innerHTML = ''; el.classList.remove('carding'); fill(x);
       if (P.vs && x.si === 1) { box.classList.add('match'); setTimeout(() => box.classList.remove('match'), 900); }

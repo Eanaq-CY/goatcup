@@ -1225,3 +1225,17 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 @keyframes dctap { from { opacity: .45; transform: translateY(0); } to { opacity: 1; transform: translateY(-3px); } }
 .draw:has(.dc3-tap) { cursor: pointer; }
 .draw-stage { height: 340px; } .dc3 { translate: 0 -30px; }
+
+/* ================= Auslosung: Mini-Karten in den Gruppen */
+.dg-slots { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
+.dslot { flex: 0 0 calc((100% - 12px) / 3); height: auto; aspect-ratio: .72; padding: 0; justify-content: center; border-radius: 8px;
+  clip-path: none; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .025) 0 5px, transparent 5px 10px); }
+.dslot .q { font: 800 18px 'Saira Condensed', sans-serif; }
+.dslot.on { border: 0; background: none; overflow: visible; animation: slotland .5s cubic-bezier(.2, 1.6, .4, 1); }
+.dslot .fut { width: 100%; }
+@keyframes slotland { 0% { transform: scale(1.15); filter: brightness(1.8); } 100% { transform: none; filter: none; } }
+.draw-groups.g1 .dslot { flex-basis: calc((100% - 24px) / 5); }
+.draw-groups.pairs .dg-slots { flex-wrap: nowrap; gap: 4px; }
+.draw-groups.pairs .dslot { flex: 0 0 40%; }
+.draw-groups.pairs .dvs { flex: none; }
+.dc3.fly .dc3-name, .dc3.fly .dc3-tap, .dc3.fly .dc3-beams, .dc3.fly .dc3-sparks, .dc3.fly .dc3-ring { display: none; }
