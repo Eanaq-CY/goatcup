@@ -104,6 +104,9 @@ Auf der Startseite erscheinen beim laufenden Turnier:
 - **🎲 Quoten** stehen klein in den Kacheln bei „Nächste Spiele“ (1 / X / 2, X = Remis in Gruppen-/Ligaspielen). Ein Tipp aufs Spiel öffnet das **Wettbüro**: Spieler wählen dort ihren Tipp und setzen **Goat-Coins** (🪙, Spielgeld ohne echten Wert). Jeder startet pro Turnier mit 100 🪙. Die Quoten ergeben sich aus den Einsätzen aller Spieler: Wo viel Geld drauf liegt, sinkt die Quote (zu Beginn liegt ein kleiner Start-Pott im Topf, verteilt nach Elo und Form im laufenden Turnier: Sieg stärkt, Niederlage schwächt). Man bekommt genau die angezeigte Quote; erst danach bewegt sie sich für die Nächsten, auf eigene Spiele kann man nicht wetten. Sobald das Ergebnis eingetragen ist, wird automatisch ausgezahlt; das Wettbüro unter dem Turnierbaum zeigt Guthaben, letzte Ergebnisse und die besten Tipper.
 - Dafür müssen die aktuellen `firestore.rules` (Abschnitt `bets`) in der Firebase-Konsole veröffentlicht sein.
 
+## Sounds der Live-Auslosung
+Die Sounds liegen in `sfx/` (Pixabay Content License, Quellen in `sfx/QUELLEN.txt`). Austauschen: einfach eine andere MP3 mit gleichem Namen ablegen (roll, riser, hit, braam, whoosh, fanfare). In der Auslosung schaltet 🔊/🔇 den Ton.
+
 ## Le Cup (Interview)
 Eigener Tab **„Le Cup“** unten links neben Profil. Alle können das Interview lesen, bearbeiten kann nur ein Admin:
 **Le Cup → ✏️ Bearbeiten** → Titel, Einleitung, Fragen anlegen (＋ Frage hinzufügen, ↑ ↓ verschieben, 🗑 löschen) und unter jeder Frage bei „Antworten der Spieler“ die Antwort jedes Spielers eintragen → **💾 Speichern**.

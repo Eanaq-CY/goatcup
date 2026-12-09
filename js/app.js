@@ -1319,88 +1319,41 @@ function drawPlan(t) {
   return { boxes, seq, end: 'Die Paarungen stehen!', vs: true };
 }
 
-// ---------------------------------------------------------------- Sound-Effekte für die Auslosung (selbst erzeugt per Web Audio, keine Dateien)
-// Kino-Stil: Pauken, tiefes Blech mit Hall, Sub-Bass-Schläge und ein großes „Braaam“ beim Aufdecken.
+// ---------------------------------------------------------------- Sound-Effekte für die Auslosung (Dateien in sfx/, Pixabay Content License)
+// roll = Paukenwirbel (Topf + Drehen), riser = Spannungsanstieg vor dem Aufdecken, hit = Aufdecken normale Karte,
+// braam = Aufdecken besondere Karte (GOAT, Icon, …), whoosh = Karte fliegt in die Gruppe, fanfare = Ende der Auslosung.
 const SFX = (() => {
-  let ac = null, out = null, verb = null, NB = null;
+  const FILES = ['roll', 'riser', 'hit', 'braam', 'whoosh', 'fanfare'];
+  let ac = null, out = null, loading = null; const buf = {}; let rollNode = null;
   const on = () => localStorage.getItem('goatcup-sound') !== 'off';
   const ctx = () => {
-    if (!ac) {
-      const A = window.AudioContext || window.webkitAudioContext; if (!A) return null;
-      ac = new A();
-      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(ac.destination);
-      out = ac.createGain(); out.gain.value = .8; out.connect(comp);
-      // Hall: künstliche Impulsantwort (3,5 s, dunkel abklingend)
-      const len = ac.sampleRate * 3.5, ir = ac.createBuffer(2, len, ac.sampleRate);
-      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
-      const cv = ac.createConvolver(); cv.buffer = ir; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3500;
-      verb = ac.createGain(); verb.gain.value = .55; verb.connect(cv); cv.connect(lp); lp.connect(out);
-    }
+    if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A(); out = ac.createGain(); out.gain.value = .9; out.connect(ac.destination); }
     if (ac.state === 'suspended') ac.resume();
+    loading ||= Promise.all(FILES.map(n => fetch(`sfx/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : null).then(a => a && ac.decodeAudioData(a)).then(b => { if (b) buf[n] = b; }).catch(() => {})));
     return ac;
   };
-  const bus = (wet = .5) => { const g = ac.createGain(), s = ac.createGain(); s.gain.value = wet; g.connect(out); g.connect(s); s.connect(verb); return g; };
-  const env = (g, t0, a, peak, d) => { g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + a); g.gain.exponentialRampToValueAtTime(.0001, t0 + a + d); };
-  const noise = (t0, dur, { vol = .3, f = 800, to = null, q = .7, type = 'lowpass', a = .005, wet = .4 } = {}) => {
-    if (!NB) { NB = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-    const n = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
-    n.buffer = NB; n.loop = true; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t0); if (to) fl.frequency.exponentialRampToValueAtTime(to, t0 + dur);
-    env(g, t0, a, vol, Math.max(.02, dur - a)); n.connect(fl); fl.connect(g); g.connect(bus(wet)); n.start(t0); n.stop(t0 + dur + .1);
+  // Datei abspielen; offset = Startpunkt in s, fadeAt = nach wie vielen s ausblenden
+  const play = (n, { offset = 0, vol = 1, fadeAt = null, fade = 1.2 } = {}) => {
+    if (!on() || !ctx() || !buf[n]) return null;
+    const src = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime;
+    src.buffer = buf[n]; g.gain.value = vol; src.connect(g); g.connect(out);
+    src.start(t, Math.max(0, Math.min(offset, buf[n].duration - .05)));
+    if (fadeAt != null) { g.gain.setValueAtTime(vol, t + fadeAt); g.gain.linearRampToValueAtTime(.0001, t + fadeAt + fade); src.stop(t + fadeAt + fade + .05); }
+    return { src, g };
   };
-  // Pauke: tiefer Sinus mit Tonhöhen-Abfall + Fell-Rauschen
-  const timpani = (t0, f = 65, vol = .7) => {
-    const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f * 1.6, t0); o.frequency.exponentialRampToValueAtTime(f, t0 + .09);
-    env(g, t0, .004, vol, 1.6); o.connect(g); g.connect(bus(.45)); o.start(t0); o.stop(t0 + 1.8);
-    noise(t0, .25, { vol: vol * .35, f: 260, q: .6 });
-  };
-  // Blech-Akkord: verstimmte Sägezähne durch einen sich öffnenden Tiefpass
-  const brass = (freqs, t0, dur, { vol = .12, a = .25, from = 250, to = 1800, wet = .6 } = {}) => {
-    const fl = ac.createBiquadFilter(), g = ac.createGain(); fl.type = 'lowpass'; fl.Q.value = 1.2;
-    fl.frequency.setValueAtTime(from, t0); fl.frequency.exponentialRampToValueAtTime(to, t0 + a + .15); fl.frequency.exponentialRampToValueAtTime(from * 1.5, t0 + dur);
-    g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + a); g.gain.setValueAtTime(vol, t0 + dur * .45); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
-    fl.connect(g); g.connect(bus(wet));
-    for (const f of freqs) for (const c of [-9, 0, 8]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = c; o.connect(fl); o.start(t0); o.stop(t0 + dur + .1); }
-  };
-  // Sub-Drone, der langsam anschwillt (Spannung)
-  const drone = (t0, dur, f = 55, to = 55 * 1.5, vol = .25) => {
-    const fl = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
-    fl.type = 'lowpass'; fl.frequency.setValueAtTime(140, t0); fl.frequency.exponentialRampToValueAtTime(900, t0 + dur);
-    g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + dur * .9); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur + .15);
-    lfo.frequency.setValueAtTime(4, t0); lfo.frequency.linearRampToValueAtTime(11, t0 + dur); lg.gain.value = vol * .35; lfo.connect(lg); lg.connect(g.gain);
-    fl.connect(g); g.connect(bus(.5)); lfo.start(t0); lfo.stop(t0 + dur + .2);
-    for (const [m, c] of [[1, -6], [1, 6], [2, 0], [1.5, 3]]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * m, t0); o.frequency.exponentialRampToValueAtTime(to * m, t0 + dur); o.detune.value = c; o.connect(fl); o.start(t0); o.stop(t0 + dur + .2); }
-  };
-  const play = fn => { if (!on()) return; const c = ctx(); if (c) try { fn(c.currentTime + .02); } catch (e) { console.warn(e); } };
-  const A1 = 55, A2 = 110, E2 = 82.41, A3 = 220, Cs4 = 277.18, E4 = 329.63, A4 = 440, F2 = 87.31, G2 = 98, C3 = 130.81, D3 = 146.83;
+  const stopRoll = (fade = .25) => { if (!rollNode) return; const { src, g } = rollNode, t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(.0001, t + fade); src.stop(t + fade + .05); rollNode = null; };
   return {
-    on, toggle() { const v = !on(); localStorage.setItem('goatcup-sound', v ? 'on' : 'off'); if (v) ctx(); return v; },
+    on, toggle() { const v = !on(); localStorage.setItem('goatcup-sound', v ? 'on' : 'off'); if (v) ctx(); else if (ac) stopRoll(.1); return v; },
     unlock() { if (on()) ctx(); },
-    // Paukenwirbel, der anschwillt, während der Topf wackelt
-    roll: ms => play(t => { const n = Math.max(6, Math.floor(ms / 70)); for (let i = 0; i < n; i++) timpani(t + i * (ms / 1000) / n, 62 + (i % 2) * 3, .12 + .4 * Math.pow(i / n, 1.5)); }),
-    // Karte schießt heraus: dunkles Rauschen mit Hall
-    whoosh: () => play(t => { noise(t, .9, { vol: .3, f: 180, to: 1400, q: 1.5, type: 'bandpass', a: .25, wet: .7 }); timpani(t, 49, .35); }),
-    // Drehen: tiefer Drone, der anschwillt und steigt – dazu ein Herzschlag aus Sub-Bass, der schneller wird
-    spin: (ms, turns) => play(t => {
-      const d = ms / 1000; drone(t, d, A1, A1 * 1.5, .2);
-      let at = 0, gap = .62; while (at < d - .15) { timpani(t + at, 41, .32); timpani(t + at + .16, 41, .2); at += gap; gap = Math.max(.3, gap * .86); }
-    }),
-    // Spannungsbogen vor dem Aufdecken (bei besonderen Karten höher und lauter)
-    riser: (ms, special) => play(t => { const d = ms / 1000; noise(t, d, { vol: special ? .22 : .14, f: 300, to: special ? 7000 : 4000, q: 2.5, type: 'bandpass', a: d * .9, wet: .6 }); }),
-    // Aufdecken: großes Braaam + Paukenschlag + Becken; besondere Karten mit triumphalem A-Dur-Blech
-    reveal: special => play(t => {
-      timpani(t, 55, .9); timpani(t, 41, .6);
-      noise(t, 2.6, { vol: .28, f: 5000, q: .4, type: 'highpass', a: .01, wet: .8 });
-      brass([A1, A2, E2], t, special ? 3.4 : 2.4, { vol: .16, a: .06, from: 120, to: special ? 2600 : 1500 });
-      if (special) { brass([A3, Cs4, E4, A4], t + .35, 3, { vol: .07, a: .3, from: 400, to: 3200 }); timpani(t + .35, 55, .5); }
-    }),
-    // Karte landet in ihrer Gruppe: gedämpfter Paukenschlag
-    place: () => play(t => { noise(t, .35, { vol: .12, f: 1500, to: 300, q: 1, type: 'bandpass', wet: .5 }); timpani(t + .28, 73, .4); }),
-    // Ende: epische Kadenz a-Moll → F → G → A-Dur mit Pauken
-    fanfare: () => play(t => {
-      const ch = [[[A2, C3, E2 * 2], 0], [[F2, A2, C3], .9], [[G2, D3, G2 * 2], 1.8], [[A2, Cs4 / 2, E2 * 2, A3], 2.7]];
-      ch.forEach(([f, d], i) => { brass(f, t + d, i === 3 ? 4 : 1.2, { vol: i === 3 ? .13 : .1, a: .12, from: 220, to: i === 3 ? 3000 : 1800 }); timpani(t + d, i === 3 ? 55 : 49, .6); });
-      timpani(t + 2.7 + .2, 55, .45); noise(t + 2.7, 3, { vol: .22, f: 5000, q: .4, type: 'highpass', wet: .8 });
-    }),
+    // Wirbel so starten, dass sein Crescendo (Höhepunkt bei ~6,5 s in der Datei) genau beim Aufdecken ankommt
+    roll(untilReveal) { stopRoll(.05); rollNode = play('roll', { vol: .85, offset: Math.max(1.3, 6.5 - untilReveal) }); },
+    whoosh() {}, spin() {},
+    // Riser so starten, dass er genau beim Aufdecken endet
+    riser(ms) { if (buf.riser) play('riser', { offset: Math.max(0, 3.25 - ms / 1000), vol: .9 }); },
+    reveal(special) { stopRoll(); play(special ? 'braam' : 'hit', { vol: 1, fadeAt: special ? 5 : 4, fade: 1.5 }); },
+    place() { play('whoosh', { vol: .6 }); },
+    fanfare() { stopRoll(); play('fanfare', { vol: .85, fadeAt: 10, fade: 2.5 }); },
+    stop() { if (ac) stopRoll(.1); },
   };
 })();
 
@@ -1430,8 +1383,8 @@ function openDraw(t, { onDone = null, replay = false } = {}) {
   });
   $('#dr-fast').onclick = e => { speed = speed === 1 ? 2.5 : 1; e.currentTarget.classList.toggle('on', speed > 1); e.currentTarget.textContent = speed > 1 ? '🐢 Normal' : '⚡ Schneller'; };
   $('#dr-snd').onclick = e => { e.currentTarget.textContent = SFX.toggle() ? '🔊' : '🔇'; };
-  $('#dr-skip').onclick = () => { skip = true; wakers.forEach(f => f()); el.querySelectorAll('.dc3, .dc3-spin').forEach(n => n.getAnimations().forEach(an => an.finish())); };
-  const close = () => { el.classList.add('out'); document.body.classList.remove('noscroll'); setTimeout(() => el.remove(), 350); };
+  $('#dr-skip').onclick = () => { skip = true; SFX.stop(); wakers.forEach(f => f()); el.querySelectorAll('.dc3, .dc3-spin').forEach(n => n.getAnimations().forEach(an => an.finish())); };
+  const close = () => { SFX.stop(); el.classList.add('out'); document.body.classList.remove('noscroll'); setTimeout(() => el.remove(), 350); };
   const fill = x => {
     const sl = $(`[data-s="${x.bi}-${x.si}"]`), u = userById(x.id);
     sl.innerHTML = `${avatar(u, 'xs')}<span>${esc(dname(u))}</span>`; sl.classList.add('on');
@@ -1446,7 +1399,8 @@ function openDraw(t, { onDone = null, replay = false } = {}) {
       if (skip) { fill(x); continue; }
       if (x.step !== lastStep) { lastStep = x.step; lbl.textContent = x.step; lbl.classList.remove('pop'); void lbl.offsetWidth; lbl.classList.add('pop'); }
       box.classList.add('target'); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      pot.classList.add('shake'); if (!skip) SFX.roll(900 / speed); await wait(900); pot.classList.remove('shake');
+      pot.classList.add('shake');
+      if (!skip) { const sp = ['goat', 'icon', 'honor', 'hero', 'inform'].includes(cardInfo(x.id).tier); SFX.roll((900 + (sp ? 3400 : 2400)) / speed / 1000 + .5); } await wait(900); pot.classList.remove('shake');
       if (skip) { reveal.innerHTML = ''; box.classList.remove('target'); fill(x); continue; }
       // Karten-Reveal: Karte fliegt verdeckt aus dem Topf, dreht sich wild (nur die Silhouette ist zu erkennen),
       // wird langsamer, das Licht verrät die Kartenfarbe … dann Blitz und die Karte steht da.
