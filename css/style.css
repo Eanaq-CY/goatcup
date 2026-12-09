@@ -1255,7 +1255,8 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 .mt-dot { width: 7px; height: 7px; border-radius: 50%; background: #ff4d4d; animation: mtblink 1s steps(2) infinite; }
 @keyframes mtblink { 50% { opacity: .2; } }
 @media (min-width: 700px) {
-  .mrow:not(.has-odds) .mtimer { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 14px; padding: 6px 14px; }
+  .mrow:not(.has-odds) .mrow-r:has(.mtimer) { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); gap: 12px; font-size: 12.5px; }
+  .mrow:not(.has-odds) .mtimer { font-size: 14px; padding: 6px 14px; }
 }
 @media (max-width: 699px) {
   .mrow-meta { align-items: center; }
