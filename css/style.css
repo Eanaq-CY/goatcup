@@ -1114,3 +1114,16 @@ html, body { overflow-x: clip; }
 .wb-pool b { color: #ffe08a; }
 .wb-bar { display: flex; height: 6px; border-radius: 99px; overflow: hidden; gap: 2px; margin-bottom: 5px; }
 .wb-bar i { min-width: 2px; } .wb-bar .a { background: #4fa3ff; } .wb-bar .d { background: #8b93a7; } .wb-bar .b { background: #ff6b7a; }
+
+/* ================= Siegertipp */
+button.fav-it { border: 0; font: inherit; cursor: pointer; }
+.fav-it.on { box-shadow: inset 0 0 0 2px #ffd54a, 0 0 14px rgba(255, 213, 74, .45); }
+.fav-tip { position: absolute; right: 5px; top: 3px; font-size: 11px; }
+.fav-mine { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.fav-mine b { color: #ffe08a; }
+.wb-win { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 4px 0 10px; }
+.wb-card { width: 120px; }
+.wb-q { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.wb-q small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; }
+.wb-q b { font: 800 40px/1 'Saira Condensed', sans-serif; color: #ffe08a; text-shadow: 0 0 18px rgba(255, 213, 74, .35); }
+.wb-q em { font-style: normal; font-size: 11px; color: var(--muted); }
