@@ -495,7 +495,6 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
   --bgc: radial-gradient(ellipse at 70% 22%, #7a3d1d 0%, #3a1a0c 38%, #150905 72%, #070302 100%);
   --deco: linear-gradient(125deg, transparent 40%, rgba(255, 190, 80, .22) 46%, transparent 52%, transparent 60%, rgba(255, 190, 80, .14) 64%, transparent 69%); }
 .fut-hero .fut-frame { animation: futring 6s linear infinite; }
-.fut-hero .fut-photo img { filter: saturate(1.1) contrast(1.05); }
 
 /* Icon – hat schon mal einen Goatcup gewonnen */
 .fut-icon { --tx: #6a5524; --ln: #a88a42; --num: #594517; --glow: rgba(255, 236, 170, .8); --holo: .55; --sd: .5s;
@@ -886,3 +885,34 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .fut-goat .fut-stars { top: 87.5%; font: 800 3.9cqw/1 'Saira Condensed', sans-serif; letter-spacing: .14em; color: #fff; opacity: 1;
   text-shadow: 0 0 1.5cqw #00e5ff, 0 0 3cqw #0047ff; animation: ovrflash 2.2s ease-in-out infinite; }
 .fut-goat .fut-crown { width: 15cqw; top: -.6%; filter: drop-shadow(0 0 2cqw rgba(255, 215, 80, 1)) drop-shadow(0 0 4cqw rgba(0, 200, 255, .8)); z-index: 5; }
+
+/* ================= Profilbild passend zur Karte: Farblook (--pf), Tönung (--ptint) und weicher Übergang nach unten */
+.fut-photo {
+  -webkit-mask-image: radial-gradient(ellipse 58% 68% at 50% 42%, #000 42%, transparent 100%), linear-gradient(#000 58%, transparent 96%);
+  mask-image: radial-gradient(ellipse 58% 68% at 50% 42%, #000 42%, transparent 100%), linear-gradient(#000 58%, transparent 96%);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+.fut-photo::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: var(--ptint, none); mix-blend-mode: var(--pblend, soft-light); }
+.fut-photo::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(ellipse 70% 55% at 50% 30%, var(--prim, transparent), transparent 70%); mix-blend-mode: screen; }
+.fut-photo img { position: relative; }
+
+.fut-gold   { --pf: sepia(.18) saturate(1.08) contrast(1.06) brightness(1.03);
+  --ptint: linear-gradient(180deg, rgba(255, 245, 200, .25), rgba(200, 150, 40, .55)); --pblend: soft-light; }
+.fut-icon   { --pf: grayscale(1) sepia(.4) contrast(1.12) brightness(1.04);
+  --ptint: linear-gradient(180deg, rgba(255, 250, 230, .2), rgba(201, 164, 60, .55)); --pblend: soft-light; --prim: rgba(255, 245, 210, .25); }
+.fut-hero   { --pf: sepia(.35) saturate(1.25) contrast(1.15) brightness(.95);
+  --ptint: radial-gradient(ellipse at 70% 20%, rgba(255, 190, 90, .75), rgba(120, 40, 10, .8)); --pblend: overlay; --prim: rgba(255, 180, 80, .18); }
+.fut-inform { --pf: grayscale(.4) sepia(.35) contrast(1.3) brightness(.95);
+  --ptint: linear-gradient(160deg, rgba(255, 220, 120, .7), rgba(40, 30, 10, .65)); --pblend: overlay; --prim: rgba(255, 210, 110, .15); }
+.fut-goat   { --pf: saturate(1.2) contrast(1.15) brightness(1.05);
+  --ptint: linear-gradient(180deg, rgba(0, 210, 255, .42), rgba(0, 70, 255, .6)); --pblend: color; --prim: rgba(120, 230, 255, .3); }
+.fut-honor  { --pf: grayscale(1) contrast(1.15) brightness(1.08);
+  --ptint: linear-gradient(180deg, rgba(220, 190, 255, .5), rgba(110, 50, 200, .8)); --pblend: soft-light; --prim: rgba(230, 210, 255, .25); }
+.fut-boot   { --pf: sepia(.3) saturate(1.1) contrast(1.2);
+  --ptint: linear-gradient(180deg, rgba(255, 220, 120, .35), rgba(40, 30, 10, .55)); --pblend: overlay; }
+.fut-shame  { --pf: grayscale(.7) contrast(.95) brightness(.95);
+  --ptint: linear-gradient(180deg, rgba(180, 160, 210, .4), rgba(40, 30, 60, .5)); --pblend: soft-light; }
+.fut-bday   { --pf: saturate(1.35) contrast(1.05) brightness(1.05);
+  --ptint: linear-gradient(150deg, rgba(255, 90, 170, .5), rgba(80, 120, 255, .5)); --pblend: soft-light; --prim: rgba(255, 255, 255, .15); }
+.fut-fire   { --pf: saturate(1.3) contrast(1.2) sepia(.2);
+  --ptint: linear-gradient(0deg, rgba(255, 70, 0, .85), rgba(255, 190, 40, .45)); --pblend: overlay; --prim: rgba(255, 140, 40, .2); }
