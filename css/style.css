@@ -1146,3 +1146,30 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 .wb-form { display: flex; gap: 3px; min-height: 8px; font-style: normal; font-size: 10px; color: var(--muted); align-items: center; }
 .wb-form i { width: 8px; height: 8px; border-radius: 50%; }
 .wb-form .w { background: #3ddc84; } .wb-form .l { background: #ff5c6c; } .wb-form .d { background: #9aa3b5; }
+
+/* ================= Final Four Prediction (echte Karten) */
+.ffp { margin: 0 0 14px; }
+.ffp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ffp-it { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; min-width: 0; }
+.ffp-it .fut { width: 100%; transition: transform .15s; }
+.ffp-it:not(:disabled):active .fut, .ffp-it:not(:disabled):hover .fut { transform: translateY(-2px); }
+.ffp-rank { position: absolute; z-index: 3; left: -2px; top: -4px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%;
+  font: 800 12px 'Saira Condensed', sans-serif; color: #1a1200; background: linear-gradient(135deg, #ffe7a0, #e0a92e); box-shadow: 0 2px 6px rgba(0, 0, 0, .5); }
+.ffp-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; padding: 3px 6px; border-radius: 99px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); font-size: 10.5px; color: var(--muted); }
+.ffp-foot b { font: 800 13px 'Saira Condensed', sans-serif; color: #ffe08a; }
+.ffp-it.on .ffp-foot { border-color: #ffd54a; background: rgba(255, 213, 74, .12); }
+.ffp-tip { font-size: 10px; font-weight: 700; color: #ffe08a; margin-top: -2px; }
+.ffp-it.out { opacity: .45; filter: grayscale(.8); cursor: default; }
+.fav.cup { margin: 12px 0 0; }
+
+/* ================= Wettbüro – dezente Leiste */
+.bets { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 10px; padding: 6px 10px; border-radius: 10px;
+  background: rgba(255, 255, 255, .02); border: 1px dashed var(--line); font-size: 11.5px; color: var(--muted); }
+.bets-t { font-weight: 700; color: var(--text); opacity: .8; }
+.bets .wallet { font: 700 12.5px 'Saira Condensed', sans-serif; padding: 1px 8px; background: rgba(255, 215, 80, .08); border-color: rgba(255, 215, 80, .25); }
+.bets .wallet small { font-size: 10px; }
+.bets .bet-done { display: inline-flex; gap: 4px; margin: 0; }
+.bets .bet-done span { font-size: 11px; padding: 0 6px; }
+.bets-top { white-space: nowrap; }
+.bets-how { margin-left: auto; font-size: 10.5px; opacity: .75; }
+.bets-login { color: var(--gold); font-size: 11.5px; }

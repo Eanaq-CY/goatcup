@@ -576,7 +576,7 @@ function pageHome() {
     else if (cur.format === 'groups') body = groupsHTML(cur, false);
     else body = llHTML(cur);
     h += section(running ? `<span class="dot"></span>${esc(cur.name)}` : `Letztes Turnier: ${esc(cur.name)}`,
-      (running ? favHTML(running) : '') + body + (running ? betsHTML(running) : ''), `<a class="link" href="#/turnier/${cur.id}">Details →</a>`);
+      (running ? ffHTML(running) : '') + body + (running ? betsHTML(running) + cupHTML(running) : ''), `<a class="link" href="#/turnier/${cur.id}">Details →</a>`);
     if (next.length) h += section('Nächste Spiele', `<div class="list">${next.map(m => matchRow({ t: running, m }, true, true)).join('')}</div>`);
   }
   const recent = allPlayedMatches().slice(0, 5);
@@ -704,31 +704,37 @@ function favCard(t, id, odds, extra = '', cls = '') {
     <span class="rk-wrap"><span class="rk-elo${c.ovr >= 100 ? ' x3' : ''}"><b>${c.ovr}</b><i>ELO</i></span></span>
     <span class="fav-nm">${esc(dname(S.users[id]))}</span><span class="fav-q">${out ? 'raus' : fmtOdds(odds)}</span></button>`;
 }
-function favHTML(t) {
+// „Wer holt den Cup?“ – alle noch lebenden Spieler als Mini-Karten zum Siegertipp
+function cupHTML(t) {
   const all = favorites(t); if (!all.length) return '';
-  const odds = Object.fromEntries(all.map(x => [x.id, x.odds])), mb = myBet(t, WIN);
-  const cfg = isAdmin() ? '<button class="fav-cfg" id="fav-cfg" aria-label="Final Four einstellen">⚙️</button>' : '';
-  let h = `<div class="fav"><div class="fav-h"><b>🏆 Wer holt den Cup?</b><small>antippen zum Wetten</small>${cfg}</div>
+  const mb = myBet(t, WIN);
+  return `<div class="fav cup"><div class="fav-h"><b>🏆 Wer holt den Cup?</b><small>antippen zum Wetten</small></div>
     <div class="fav-list">${all.map(x => favCard(t, x.id, x.odds)).join('')}</div>
     ${mb && S.users[mb.pick] ? `<div class="fav-mine">🎲 Dein Siegertipp: <b>${esc(dname(S.users[mb.pick]))}</b> · ${mb.stake} ${COIN} zu ${fmtOdds(mb.odds)}</div>` : ''}</div>`;
-  const ff = finalFour(t);
-  if (t.fav?.show !== false && ff.length) h += `<div class="fav ff"><div class="fav-h"><b>⭐ Final Four</b><small>nach Votes</small></div>
-    <div class="ff-list">${ff.map((x, i) => favCard(t, x.id, odds[x.id] ?? null, `<span class="fav-pos">${i + 1}</span><span class="ff-votes">🗳️ ${x.votes}</span>`, ' ff-it')).join('')}</div></div>`;
-  else if (isAdmin() && !ff.length) h += '<div class="fav-off">⭐ Final Four: noch keine Votes eingetragen · <button class="link-btn2" id="fav-cfg2">Votes eintragen</button></div>';
-  return h;
 }
+// „Final Four Prediction“ – die 4 mit den meisten Votes als echte Spielerkarten
+function ffHTML(t) {
+  const ff = finalFour(t), cfg = isAdmin() ? '<button class="fav-cfg" id="fav-cfg" aria-label="Final Four einstellen">⚙️</button>' : '';
+  if (t.fav?.show === false) return isAdmin() ? '<div class="fav-off">⭐ Final Four Prediction ausgeblendet · <button class="link-btn2" id="fav-cfg2">einstellen</button></div>' : '';
+  if (!ff.length) return isAdmin() ? '<div class="fav-off">⭐ Final Four Prediction: noch keine Votes · <button class="link-btn2" id="fav-cfg2">Votes eintragen</button></div>' : '';
+  const odds = Object.fromEntries(favorites(t).map(x => [x.id, x.odds])), mine = myBet(t, WIN)?.pick;
+  return `<div class="ffp"><div class="fav-h"><b>⭐ Final Four Prediction</b><small>nach Votes</small>${cfg}</div>
+    <div class="ffp-grid">${ff.map((x, i) => { const q = odds[x.id], out = q == null; return `<button class="ffp-it${out ? ' out' : ''}${mine === x.id ? ' on' : ''}" ${out ? 'disabled' : `data-fav="${x.id}"`}>
+      <span class="ffp-rank">${i + 1}</span>${playerCard(S.users[x.id], { link: false })}
+      <span class="ffp-foot"><span>🗳️ ${x.votes}</span><b>${out ? 'raus' : fmtOdds(q)}</b></span>${mine === x.id ? '<span class="ffp-tip">🎲 Dein Tipp</span>' : ''}</button>`; }).join('')}</div></div>`;
+}
+// Dezenter Wettbüro-Hinweis: Guthaben, letzte Ergebnisse, beste Tipper – alles in einer schmalen Leiste
 function betsHTML(t) {
-  const me = myUid(), w = me ? wallet(t, me) : null, anyOpen = B.allMatches(t).some(m => B.isPlayable(m) && !B.isPlayed(m));
+  const me = myUid(), w = me ? wallet(t, me) : null;
   const mine = me ? S.bets.filter(b => b.tid === t.id && b.uid === me && ['won', 'lost'].includes(betState(t, b))) : [];
-  const board = [...new Set(S.bets.filter(b => b.tid === t.id).map(b => b.uid))].filter(id => S.users[id])
-    .map(id => ({ id, ...wallet(t, id) })).sort((a, b) => b.total - a.total).slice(0, 3);
-  if (!anyOpen && !board.length && t.status !== 'running') return '';
-  return `<div class="bets">
-    <div class="bets-h"><b>🎲 Wettbüro</b>${w ? `<span class="wallet">${w.bal} ${COIN}${w.open ? `<small> + ${w.open} im Spiel</small>` : ''}</span>` : '<a class="link" href="#/profil">Anmelden &amp; mitwetten →</a>'}</div>
-    <p class="bet-how">Tippe auf einen <b>Favoriten</b> oben für den Turniersieg${anyOpen ? ' oder auf ein Spiel bei den <b>nächsten Spielen</b>' : ''}.</p>
-    ${mine.length ? `<div class="bet-done">${mine.slice(-4).reverse().map(b => { const st = betState(t, b); return `<span class="${st}">${st === 'won' ? `✅ +${betWin(b) - b.stake}` : `❌ −${b.stake}`} ${COIN} · ${b.mid === WIN ? '🏆 ' : ''}${b.pick === 'draw' ? 'Remis' : esc(dname(S.users[b.pick]))}</span>`; }).join('')}</div>` : ''}
-    ${board.length ? `<div class="bet-board"><small>Beste Tipper</small>${board.map((x, i) => `<span>${['🥇', '🥈', '🥉'][i]} ${esc(dname(S.users[x.id]))} <b>${x.total} ${COIN}</b></span>`).join('')}</div>` : ''}
-    <p class="bet-note">Spielgeld ohne echten Wert · jeder startet pro Turnier mit ${BET_START} ${COIN}</p></div>`;
+  const top = [...new Set(S.bets.filter(b => b.tid === t.id).map(b => b.uid))].filter(id => S.users[id])
+    .map(id => ({ id, ...wallet(t, id) })).sort((a, b) => b.total - a.total)[0];
+  const last = mine.slice(-2).reverse().map(b => { const st = betState(t, b); return `<span class="${st}">${st === 'won' ? `+${betWin(b) - b.stake}` : `−${b.stake}`}</span>`; }).join('');
+  return `<div class="bets"><span class="bets-t">🎲 Wettbüro</span>
+    ${w ? `<span class="wallet">${w.bal} ${COIN}${w.open ? `<small> +${w.open} offen</small>` : ''}</span>` : '<a class="bets-login" href="#/profil">anmelden &amp; mitwetten</a>'}
+    ${last ? `<span class="bet-done">${last}</span>` : ''}
+    ${top ? `<span class="bets-top">🥇 ${esc(dname(S.users[top.id]))} ${top.total}</span>` : ''}
+    <span class="bets-how">Spiel oder Cup-Favorit antippen</span></div>`;
 }
 function openBet(t, mid, pick) {
   const m = B.findMatch(t, mid); if (!m) return;
@@ -812,7 +818,7 @@ function openWinBet(t, pick) {
 }
 function openFavEditor(t) {
   const v = t.fav?.votes || {}, ps = (t.players || []).filter(id => S.users[id]).sort((a, b) => (+v[b] || 0) - (+v[a] || 0) || dname(S.users[a]).localeCompare(dname(S.users[b])));
-  showModal(`<h2>⭐ Final Four einstellen</h2>
+  showModal(`<h2>⭐ Final Four Prediction</h2>
     <label class="switch"><input type="checkbox" id="fv-show"${t.fav?.show === false ? '' : ' checked'}><span></span>Final Four auf der Startseite zeigen</label>
     <p class="hint">Trag bei jedem Spieler ein, wie viele Votes er bekommen hat. Die 4 mit den meisten Votes bilden die Final Four (bei Gleichstand entscheidet die Elo). Die Wettquoten ergeben sich weiter aus den Einsätzen. Ohne laufendes Turnier ist nichts davon sichtbar.</p>
     <div class="fv-list">${ps.map(id => `<label class="fv-row">${avatar(S.users[id], 'sm')}<span>${esc(dname(S.users[id]))}</span>
