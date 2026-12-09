@@ -394,6 +394,32 @@ function previewSeedsGroups(G, A) {
   return s;
 }
 
+// ---------------------------------------------------------------- Stoppuhr pro Spiel (m.tStart = läuft seit, m.tAcc = bisher gestoppte ms)
+const clockMs = m => (m.tAcc || 0) + (m.tStart ? Date.now() - m.tStart : 0);
+const fmtDur = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`; };
+function timerChip(t, m) {
+  if (!B.isPlayable(m) || t.format === 'single') return '';
+  const ms = clockMs(m), run = !!m.tStart, played = B.isPlayed(m), act = isAdmin() && (!played || run);
+  if (!run && !ms && !act) return '';
+  const tick = run ? ` data-tick="${m.tStart}" data-acc="${m.tAcc || 0}"` : '';
+  const lbl = run ? `<i class="mt-dot"></i><b>${fmtDur(ms)}</b><em>⏸</em>` : ms ? `⏱ <b>${fmtDur(ms)}</b>${act ? '<em>▶</em>' : ''}` : '⏱ <b>Start</b>';
+  return `<span class="mtimer${run ? ' run' : ''}${act ? ' act' : ''}" data-timer="${m.id}" data-t="${t.id}"${tick} title="${act ? (run ? 'Stoppuhr anhalten' : 'Stoppuhr starten') : 'Spieldauer'}">${lbl}</span>`;
+}
+async function toggleTimer(tid, mid) {
+  const t = S.tournaments.find(x => x.id === tid); if (!t || !isAdmin()) return;
+  const tt = structuredClone(t), m = B.findMatch(tt, mid); if (!m) return;
+  if (m.tStart) { m.tAcc = (m.tAcc || 0) + Date.now() - m.tStart; m.tStart = null; } else m.tStart = Date.now();
+  const ok = await run(() => db.saveTournament(tt), m.tStart ? '⏱ Stoppuhr läuft' : `⏸ Gestoppt bei ${fmtDur(m.tAcc)}`);
+  if (ok && !m.tStart && !B.isPlayed(m)) setTimeout(() => openMatch(tid, mid), 150);   // gestoppt → gleich Ergebnis eintragen
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest?.('[data-timer]'); if (!c) return;
+  e.preventDefault(); e.stopPropagation();
+  if (c.classList.contains('act')) toggleTimer(c.dataset.t, c.dataset.timer);
+}, true);
+setInterval(() => document.querySelectorAll('[data-tick]').forEach(el => { const b = el.querySelector('b'); if (b) b.textContent = fmtDur(+el.dataset.acc + Date.now() - +el.dataset.tick); }), 1000);
+
 function matchRow({ t, m }, short = false, bet = false) {
   const a = userById(m.p1), b = userById(m.p2);
   const pens = m.pen1 != null ? `<small>n.E. ${m.pen1}:${m.pen2}</small>` : '';
@@ -402,7 +428,7 @@ function matchRow({ t, m }, short = false, bet = false) {
   const odds = bet && !played && B.isPlayable(m) ? matchOdds(t, m) : null, mb = odds ? myBet(t, m.id) : null;
   const oc = (pick, lbl) => `<span class="mo${mb?.pick === pick ? ' on' : ''}">${lbl}<b>${fmtOdds(odds[pick])}</b></span>`;
   return `<button class="mrow${odds ? ' has-odds' : ''}" data-t="${t.id}" ${odds ? 'data-betm' : 'data-match'}="${m.id}">
-    <div class="mrow-meta"><span>${short || t.format === 'single' ? '' : esc(t.name) + ' · '}${esc(B.matchLabel(t, m))}</span><span>${esc(when)}</span></div>
+    <div class="mrow-meta"><span>${short || t.format === 'single' ? '' : esc(t.name) + ' · '}${esc(B.matchLabel(t, m))}</span><span class="mrow-r">${esc(when)}${timerChip(t, m)}</span></div>
     <div class="mrow-main">
       <span class="side l${m.winner === m.p1 ? ' w' : ''}"><span class="nm">${esc(dname(a))}</span>${avatar(a, 'sm')}</span>
       <span class="score">${played ? `${m.s1}<i>:</i>${m.s2}` : '<em>vs</em>'}${pens}</span>
@@ -1598,6 +1624,7 @@ function openMatch(tid, mid) {
     <div class="info">
       ${m.when ? `<div><span>📅 Termin</span><b>${esc(fmtWhen(m.when))}</b></div>` : ''}
       ${m.playedAt ? `<div><span>✅ Gespielt am</span><b>${fmtDate(m.playedAt)}</b></div>` : ''}
+      ${clockMs(m) ? `<div><span>⏱ Spieldauer</span><b${m.tStart ? ` data-tick="${m.tStart}" data-acc="${m.tAcc || 0}"` : ''}><b>${fmtDur(clockMs(m))}</b>${m.tStart ? ' · läuft' : ''}</b></div>` : ''}
       ${!played ? `<div><span>Status</span><b>${ready ? 'Bereit zum Anpfiff' : 'Wartet auf Vorrunde'}</b></div>` : ''}
       ${group ? `<div><span>Modus</span><b>${single ? 'Freundschaftsspiel' : t.format === 'league' ? 'Ligaspiel' : 'Gruppenspiel'} – Remis möglich</b></div>` : ''}
       ${m.note ? `<div class="note"><span>📝 Info</span><b>${esc(m.note)}</b></div>` : ''}
@@ -1610,7 +1637,8 @@ function openMatch(tid, mid) {
       <label class="field"><span>Termin (optional)</span><input type="datetime-local" id="m-when" value="${esc(m.when || '')}"></label>
       <label class="field"><span>Info / Notiz (optional)</span><textarea id="m-note" rows="2" maxlength="300" placeholder="z. B. Teams: Real vs. Bayern">${esc(m.note || '')}</textarea></label>
       <div class="btn-row"><button class="btn" id="m-save">Speichern</button>${single ? '<button class="btn danger ghost" id="m-del">🗑️ Spiel löschen</button>' : played ? '<button class="btn danger ghost" id="m-clear">🗑️ Spiel löschen</button>' : ''}</div>
-      ${!single && played ? '<p class="hint">Im Turnier wird dabei das Ergebnis entfernt – die Paarung bleibt im Spielplan offen.</p>' : ''}</div>`;
+      ${!single && played ? '<p class="hint">Im Turnier wird dabei das Ergebnis entfernt – die Paarung bleibt im Spielplan offen.</p>' : ''}
+      ${clockMs(m) ? '<button class="btn ghost sm" id="m-treset">⏱ Stoppuhr zurücksetzen</button>' : ''}</div>`;
   }
   showModal(h, root => {
     if (!isAdmin()) return;
@@ -1618,6 +1646,12 @@ function openMatch(tid, mid) {
     const num = el => el.value === '' ? null : Math.max(0, parseInt(el.value, 10));
     const upd = () => { const x = num($('#m-s1')), y = num($('#m-s2')); $('#m-pen').hidden = group || !(x != null && x === y); };
     $('#m-s1').oninput = $('#m-s2').oninput = upd; upd();
+    const tr = $('#m-treset');
+    if (tr) tr.onclick = async () => {
+      if (!confirm('Gestoppte Spieldauer löschen?')) return;
+      const tt = structuredClone(t), mm = B.findMatch(tt, mid); mm.tStart = null; mm.tAcc = 0;
+      if (await run(() => db.saveTournament(tt), 'Stoppuhr zurückgesetzt')) closeModal();
+    };
     $('#m-save').onclick = async () => {
       const tt = structuredClone(t);
       const mm = B.findMatch(tt, mid);
@@ -1629,6 +1663,7 @@ function openMatch(tid, mid) {
         if (s1 != null || s2 != null) {
           if (s1 == null || s2 == null) throw new Error('Bitte beide Tore eintragen.');
           resets = B.setResult(tt, mid, { s1, s2, pen1: num($('#m-p1')), pen2: num($('#m-p2')) });
+          if (mm.tStart) { mm.tAcc = (mm.tAcc || 0) + Date.now() - mm.tStart; mm.tStart = null; }   // Ergebnis da → Stoppuhr stoppt
         }
       } catch (e) { return toast(e.message, 'err'); }
       if (resets && !confirm(`Durch diese Änderung werden ${resets} bereits gespielte K.-o.-Spiele zurückgesetzt. Fortfahren?`)) return;
