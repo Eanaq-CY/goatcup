@@ -392,18 +392,20 @@ function previewSeedsGroups(G, A) {
   return s;
 }
 
-function matchRow({ t, m }, short = false) {
+function matchRow({ t, m }, short = false, bet = false) {
   const a = userById(m.p1), b = userById(m.p2);
   const pens = m.pen1 != null ? `<small>n.E. ${m.pen1}:${m.pen2}</small>` : '';
   const when = m.playedAt ? fmtDate(m.playedAt) : (m.when ? fmtWhen(m.when) : '');
   const played = B.isPlayed(m);
-  return `<button class="mrow" data-t="${t.id}" data-match="${m.id}">
+  const odds = bet && !played && B.isPlayable(m) ? matchOdds(m) : null, mb = odds ? myBet(t, m.id) : null;
+  const oc = (pick, lbl) => `<span class="mo${mb?.pick === pick ? ' on' : ''}">${lbl}<b>${fmtOdds(odds[pick])}</b></span>`;
+  return `<button class="mrow${odds ? ' has-odds' : ''}" data-t="${t.id}" ${odds ? 'data-betm' : 'data-match'}="${m.id}">
     <div class="mrow-meta"><span>${short || t.format === 'single' ? '' : esc(t.name) + ' · '}${esc(B.matchLabel(t, m))}</span><span>${esc(when)}</span></div>
     <div class="mrow-main">
       <span class="side l${m.winner === m.p1 ? ' w' : ''}"><span class="nm">${esc(dname(a))}</span>${avatar(a, 'sm')}</span>
       <span class="score">${played ? `${m.s1}<i>:</i>${m.s2}` : '<em>vs</em>'}${pens}</span>
       <span class="side r${m.winner === m.p2 ? ' w' : ''}">${avatar(b, 'sm')}<span class="nm">${esc(dname(b))}</span></span>
-    </div></button>`;
+    </div>${odds ? `<div class="mrow-odds">${oc(m.p1, '1')}${odds.draw ? oc('draw', 'X') : '<span class="mo-gap"></span>'}${oc(m.p2, '2')}</div>${mb ? `<div class="mrow-tip">🎲 Dein Tipp: ${mb.stake} ${COIN} auf ${mb.pick === 'draw' ? 'Remis' : esc(dname(S.users[mb.pick]))}</div>` : ''}` : ''}</button>`;
 }
 
 function tournamentCard(t) {
@@ -575,7 +577,7 @@ function pageHome() {
     else body = llHTML(cur);
     h += section(running ? `<span class="dot"></span>${esc(cur.name)}` : `Letztes Turnier: ${esc(cur.name)}`,
       (running ? favHTML(running) : '') + body + (running ? betsHTML(running) : ''), `<a class="link" href="#/turnier/${cur.id}">Details →</a>`);
-    if (next.length) h += section('Nächste Spiele', `<div class="list">${next.map(m => matchRow({ t: running, m }, true)).join('')}</div>`);
+    if (next.length) h += section('Nächste Spiele', `<div class="list">${next.map(m => matchRow({ t: running, m }, true, true)).join('')}</div>`);
   }
   const recent = allPlayedMatches().slice(0, 5);
   if (recent.length) h += section('Letzte Ergebnisse', `<div class="list">${recent.map(x => matchRow(x)).join('')}</div>`, '<a class="link" href="#/spiele">Alle →</a>');
@@ -587,7 +589,7 @@ function pageHome() {
     if (tick.length) startTicker(tick);
     if (!running) return;
     document.getElementById('fav-cfg')?.addEventListener('click', () => openFavEditor(running));
-    app.querySelectorAll('[data-bet]').forEach(b => b.onclick = () => openBet(running, b.dataset.bet, b.dataset.pick));
+    app.querySelectorAll('[data-betm]').forEach(b => b.onclick = () => openBet(running, b.dataset.betm));
   } };
 }
 
@@ -647,49 +649,56 @@ function favHTML(t) {
       <span class="fav-nm">${esc(dname(S.users[x.id]))}</span><span class="fav-q">${fmtOdds(x.odds)}</span></a>`; }).join('')}</div></div>`;
 }
 function betsHTML(t) {
-  const open = B.allMatches(t).filter(m => B.isPlayable(m) && !B.isPlayed(m)), me = myUid(), w = me ? wallet(t, me) : null;
-  const rows = open.slice(0, 4).map(m => {
-    const o = matchOdds(m), mb = myBet(t, m.id), own = me && (m.p1 === me || m.p2 === me);
-    const btn = (pick, label, c) => `<button class="odd${mb?.pick === pick ? ' on' : ''}${c ? ' fut-' + c : ''}" data-bet="${m.id}" data-pick="${pick}"${own || !me ? ' disabled' : ''}>
-      <small>${label}</small><b>${fmtOdds(o[pick])}</b></button>`;
-    return `<div class="bet-row"><div class="bet-meta"><span>${esc(B.matchLabel(t, m))}</span>${mb ? `<em class="bet-mine">Dein Tipp: ${mb.stake} ${COIN}</em>` : own ? '<em class="bet-own">Dein Spiel</em>' : ''}</div>
-      <div class="bet-odds">${btn(m.p1, esc(dname(S.users[m.p1])), cardInfo(m.p1).tier)}${o.draw ? btn('draw', 'Remis') : ''}${btn(m.p2, esc(dname(S.users[m.p2])), cardInfo(m.p2).tier)}</div></div>`;
-  });
-  const mine = me ? S.bets.filter(b => b.tid === t.id && b.uid === me && betState(t, b) !== 'open' && betState(t, b) !== 'void') : [];
+  const me = myUid(), w = me ? wallet(t, me) : null, anyOpen = B.allMatches(t).some(m => B.isPlayable(m) && !B.isPlayed(m));
+  const mine = me ? S.bets.filter(b => b.tid === t.id && b.uid === me && ['won', 'lost'].includes(betState(t, b))) : [];
   const board = [...new Set(S.bets.filter(b => b.tid === t.id).map(b => b.uid))].filter(id => S.users[id])
     .map(id => ({ id, ...wallet(t, id) })).sort((a, b) => b.total - a.total).slice(0, 3);
-  if (!rows.length && !board.length) return '';
+  if (!anyOpen && !board.length) return '';
   return `<div class="bets">
-    <div class="bets-h"><b>🎲 Wettquoten</b>${w ? `<span class="wallet">${w.bal} ${COIN}${w.open ? `<small> + ${w.open} im Spiel</small>` : ''}</span>` : '<a class="link" href="#/profil">Anmelden &amp; mitwetten →</a>'}</div>
-    ${rows.length ? rows.join('') : '<p class="hint">Gerade keine offenen Spiele.</p>'}
+    <div class="bets-h"><b>🎲 Wettbüro</b>${w ? `<span class="wallet">${w.bal} ${COIN}${w.open ? `<small> + ${w.open} im Spiel</small>` : ''}</span>` : '<a class="link" href="#/profil">Anmelden &amp; mitwetten →</a>'}</div>
+    ${anyOpen ? '<p class="bet-how">Quoten stehen bei den <b>nächsten Spielen</b> – Spiel antippen zum Wetten.</p>' : ''}
     ${mine.length ? `<div class="bet-done">${mine.slice(-4).reverse().map(b => { const st = betState(t, b); return `<span class="${st}">${st === 'won' ? `✅ +${betWin(b) - b.stake}` : `❌ −${b.stake}`} ${COIN} · ${b.pick === 'draw' ? 'Remis' : esc(dname(S.users[b.pick]))}</span>`; }).join('')}</div>` : ''}
     ${board.length ? `<div class="bet-board"><small>Beste Tipper</small>${board.map((x, i) => `<span>${['🥇', '🥈', '🥉'][i]} ${esc(dname(S.users[x.id]))} <b>${x.total} ${COIN}</b></span>`).join('')}</div>` : ''}
     <p class="bet-note">Spielgeld ohne echten Wert · jeder startet pro Turnier mit ${BET_START} ${COIN}</p></div>`;
 }
 function openBet(t, mid, pick) {
-  const me = myUid(); if (!me) return toast('Zum Wetten bitte anmelden.', 'err');
-  const m = B.findMatch(t, mid); if (!m || !B.isPlayable(m) || B.isPlayed(m)) return toast('Auf dieses Spiel kann nicht mehr gewettet werden.', 'err');
-  if (m.p1 === me || m.p2 === me) return toast('Auf eigene Spiele kannst du nicht wetten.', 'err');
-  const o = matchOdds(m), q = o[pick], old = myBet(t, mid), avail = wallet(t, me).bal + (old ? old.stake : 0);
-  if (!q) return;
-  if (avail < 1) return toast(`Kein Guthaben mehr – warte auf die Ergebnisse deiner offenen Tipps.`, 'err');
-  const a = S.users[m.p1], b = S.users[m.p2], pickName = pick === 'draw' ? 'Unentschieden' : dname(S.users[pick]);
-  showModal(`<h2>🎲 Tipp abgeben</h2>
-    <div class="bet-m"><div class="${pick === m.p1 ? 'on' : ''}">${avatar(a, 'md')}<span>${esc(dname(a))}</span></div><em>vs</em><div class="${pick === m.p2 ? 'on' : ''}">${avatar(b, 'md')}<span>${esc(dname(b))}</span></div></div>
-    <div class="bet-m-pick">Dein Tipp: <b>${esc(pickName)}</b> · Quote <b>${fmtOdds(q)}</b>${old && old.pick !== pick ? '<small>(ersetzt deinen bisherigen Tipp)</small>' : ''}</div>
+  const m = B.findMatch(t, mid); if (!m) return;
+  const me = myUid(), own = me && (m.p1 === me || m.p2 === me), done = !B.isPlayable(m) || B.isPlayed(m);
+  const o = matchOdds(m), old = me ? myBet(t, mid) : null, avail = me ? wallet(t, me).bal + (old ? old.stake : 0) : 0;
+  pick ||= old?.pick || null;
+  const a = S.users[m.p1], b = S.users[m.p2];
+  const opt = (p, label, u) => `<button type="button" class="wb-opt${u ? ' fut-' + cardInfo(u.id).tier : ''}" data-pick="${p}">
+    ${u ? avatar(u, 'md') : '<span class="wb-x">X</span>'}<span>${label}</span><b>${fmtOdds(o[p])}</b></button>`;
+  let why = !me ? 'Zum Wetten bitte <a href="#/profil">anmelden</a>.' : own ? 'Auf eigene Spiele kannst du nicht wetten.' : done ? 'Auf dieses Spiel kann nicht mehr gewettet werden.' : avail < 1 ? 'Kein Guthaben mehr – warte auf die Ergebnisse deiner offenen Tipps.' : '';
+  showModal(`<div class="m-head"><small>🎲 Wettbüro · ${esc(t.name)}</small><h2>${esc(B.matchLabel(t, m))}</h2></div>
+    <div class="wb-opts">${opt(m.p1, esc(dname(a)), a)}${o.draw ? opt('draw', 'Remis') : ''}${opt(m.p2, esc(dname(b)), b)}</div>
+    ${why ? `<p class="wb-why">${why}</p>` : `
+    <div class="wb-slip"><div class="bet-m-pick" id="bt-pick"></div>
     <label class="field"><span>Einsatz <small>verfügbar: ${avail} ${COIN}</small></span><input type="number" id="bt-stake" min="1" max="${avail}" inputmode="numeric" value="${old ? Math.min(old.stake, avail) : Math.min(10, avail)}"></label>
     <div class="chips bet-quick">${[5, 10, 25, 50].filter(v => v < avail).map(v => `<button type="button" class="chip" data-v="${v}">${v}</button>`).join('')}<button type="button" class="chip" data-v="${avail}">Alles (${avail})</button></div>
     <p class="bet-win">Möglicher Gewinn: <b id="bt-win"></b></p>
-    <div class="btn-row"><button class="btn" id="bt-ok">✓ Tipp setzen</button>${old ? '<button class="btn ghost danger" id="bt-del">Tipp zurückziehen</button>' : ''}</div>
-    <p class="hint">Spielgeld ohne echten Wert. Die Quote wird beim Setzen festgeschrieben. Ändern geht, bis das Ergebnis eingetragen ist.</p>`, root => {
-    const inp = root.querySelector('#bt-stake'), win = root.querySelector('#bt-win');
-    const upd = () => { const v = Math.max(0, Math.min(avail, parseInt(inp.value, 10) || 0)); win.textContent = v ? `${Math.round(v * q)} ${COIN}` : '–'; };
+    <div class="btn-row"><button class="btn" id="bt-ok">✓ Tipp setzen</button>${old ? '<button class="btn ghost danger" id="bt-del">Tipp zurückziehen</button>' : ''}</div></div>
+    <p class="hint">Spielgeld ohne echten Wert. Die Quote wird beim Setzen festgeschrieben; ändern geht, bis das Ergebnis eingetragen ist.</p>`}
+    <button class="link-btn2 wb-det" id="wb-det">Spieldetails${isAdmin() ? ' &amp; Ergebnis eintragen' : ''} →</button>`, root => {
+    root.querySelector('#wb-det').onclick = () => { closeModal(); openMatch(t.id, mid); };
+    const opts = root.querySelectorAll('.wb-opt');
+    if (why) { opts.forEach(x => x.disabled = true); return; }
+    const inp = root.querySelector('#bt-stake'), win = root.querySelector('#bt-win'), pk = root.querySelector('#bt-pick'), ok = root.querySelector('#bt-ok');
+    const upd = () => {
+      opts.forEach(x => x.classList.toggle('on', x.dataset.pick === pick));
+      const v = Math.max(0, Math.min(avail, parseInt(inp.value, 10) || 0));
+      pk.innerHTML = pick ? `Dein Tipp: <b>${esc(pick === 'draw' ? 'Unentschieden' : dname(S.users[pick]))}</b> · Quote <b>${fmtOdds(o[pick])}</b>${old && old.pick !== pick ? '<small>(ersetzt deinen bisherigen Tipp)</small>' : ''}` : '<span class="muted">Wähle oben, auf wen du tippst.</span>';
+      win.textContent = pick && v ? `${Math.round(v * o[pick])} ${COIN}` : '–'; ok.disabled = !pick;
+    };
+    opts.forEach(x => x.onclick = () => { pick = x.dataset.pick; upd(); });
     inp.oninput = upd; upd();
     root.querySelectorAll('.bet-quick .chip').forEach(c => c.onclick = () => { inp.value = c.dataset.v; upd(); });
-    root.querySelector('#bt-ok').onclick = async () => {
+    ok.onclick = async () => {
       const stake = parseInt(inp.value, 10);
+      if (!pick) return;
       if (!(stake >= 1 && stake <= avail)) return toast(`Einsatz zwischen 1 und ${avail} ${COIN}.`, 'err');
-      if (await run(() => db.saveBet({ tid: t.id, mid, uid: me, pick, stake, odds: q, at: Date.now() }), `Tipp gesetzt: ${stake} ${COIN} auf ${pickName}`)) closeModal();
+      const name = pick === 'draw' ? 'Remis' : dname(S.users[pick]);
+      if (await run(() => db.saveBet({ tid: t.id, mid, uid: me, pick, stake, odds: o[pick], at: Date.now() }), `Tipp gesetzt: ${stake} ${COIN} auf ${name}`)) closeModal();
     };
     const del = root.querySelector('#bt-del');
     if (del) del.onclick = async () => { if (await run(() => db.deleteBet(t.id, mid, me), 'Tipp zurückgezogen')) closeModal(); };
