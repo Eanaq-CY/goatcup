@@ -630,15 +630,10 @@ function matchPool(t, m, excl) {
   for (const b of S.bets) if (b.tid === t.id && b.mid === m.id && b.pick in st && b.uid !== excl) { st[b.pick] += b.stake; n++; }
   return { keys, st, n, total: keys.reduce((a, k) => a + st[k], 0) };
 }
-function matchOdds(t, m) {
-  const prior = eloSplit(t, m), pool = matchPool(t, m), sum = pool.total + BET_SEED, o = { draw: null };
+function matchOdds(t, m, excl = null) {
+  const prior = eloSplit(t, m), pool = matchPool(t, m, excl), sum = pool.total + BET_SEED, o = { draw: null };
   for (const k of pool.keys) o[k] = toOdds((pool.st[k] + BET_SEED * prior[k]) / sum);
   return o;
-}
-// Quote, die man bekommt – der eigene Einsatz fließt schon mit ein (der eigene alte Tipp nicht)
-function matchOddsFor(t, m, pick, uid, stake) {
-  const prior = eloSplit(t, m), pool = matchPool(t, m, uid);
-  return toOdds((pool.st[pick] + stake + BET_SEED * prior[pick]) / (pool.total + stake + BET_SEED));
 }
 const WIN = 'win'; // mid für Wetten auf den Turniersieger
 const champOf = t => t.status === 'finished' ? Object.keys(t.placements || {}).find(k => t.placements[k] === 1) || null : null;
@@ -681,12 +676,8 @@ function winPool(t, excl) {
   for (const b of S.bets) if (b.tid === t.id && b.mid === WIN && b.pick in st && b.uid !== excl) { st[b.pick] += b.stake; n++; }
   return { alive, st, n, total: alive.reduce((a, k) => a + st[k], 0) };
 }
-function winOddsFor(t, pick, uid, stake) {
-  const pool = winPool(t, uid), w = id => Math.pow(10, strength(id, t) / 80), wsum = pool.alive.reduce((a, id) => a + w(id), 0) || 1;
-  return toOdds((pool.st[pick] + stake + WIN_SEED * w(pick) / wsum) / (pool.total + stake + WIN_SEED), 50);
-}
-function favorites(t) {
-  const pool = winPool(t), alive = pool.alive;
+function favorites(t, excl = null) {
+  const pool = winPool(t, excl), alive = pool.alive;
   const w = Object.fromEntries(alive.map(id => [id, Math.pow(10, strength(id, t) / 80)]));
   const wsum = Object.values(w).reduce((a, b) => a + b, 0) || 1, sum = pool.total + WIN_SEED;
   return alive.map(id => ({ id, odds: toOdds((pool.st[id] + WIN_SEED * w[id] / wsum) / sum, 50), stake: pool.st[id] }))
@@ -756,7 +747,7 @@ function openBet(t, mid, pick) {
     <div class="chips bet-quick">${[5, 10, 25, 50].filter(v => v < avail).map(v => `<button type="button" class="chip" data-v="${v}">${v}</button>`).join('')}<button type="button" class="chip" data-v="${avail}">Alles (${avail})</button></div>
     <p class="bet-win">Möglicher Gewinn: <b id="bt-win"></b></p>
     <div class="btn-row"><button class="btn" id="bt-ok">✓ Tipp setzen</button>${old ? '<button class="btn ghost danger" id="bt-del">Tipp zurückziehen</button>' : ''}</div></div>
-    <p class="hint">Spielgeld ohne echten Wert. Die Quoten ergeben sich aus den Einsätzen aller Spieler – wo viel drauf liegt, sinkt die Quote. Deine Quote wird beim Setzen festgeschrieben; ändern geht, bis das Ergebnis eingetragen ist.</p>`}
+    <p class="hint">Spielgeld ohne echten Wert. Die Quoten ergeben sich aus den Einsätzen aller Spieler – wo viel drauf liegt, sinkt die Quote. Du bekommst genau die angezeigte Quote – erst danach bewegt sie sich für die Nächsten. Ändern geht, bis das Ergebnis eingetragen ist.</p>`}
     <button class="link-btn2 wb-det" id="wb-det">Spieldetails${isAdmin() ? ' &amp; Ergebnis eintragen' : ''} →</button>`, root => {
     root.querySelector('#wb-det').onclick = () => { closeModal(); openMatch(t.id, mid); };
     const opts = root.querySelectorAll('.wb-opt');
@@ -765,8 +756,8 @@ function openBet(t, mid, pick) {
     const upd = () => {
       opts.forEach(x => x.classList.toggle('on', x.dataset.pick === pick));
       const v = Math.max(0, Math.min(avail, parseInt(inp.value, 10) || 0));
-      const qq = pick ? matchOddsFor(t, m, pick, me, v || 1) : 0;
-      pk.innerHTML = pick ? `Dein Tipp: <b>${esc(pick === 'draw' ? 'Unentschieden' : dname(S.users[pick]))}</b> · Quote mit deinem Einsatz <b>${fmtOdds(qq)}</b>${old && old.pick !== pick ? '<small>(ersetzt deinen bisherigen Tipp)</small>' : ''}` : '<span class="muted">Wähle oben, auf wen du tippst.</span>';
+      const qq = pick ? o[pick] : 0;
+      pk.innerHTML = pick ? `Dein Tipp: <b>${esc(pick === 'draw' ? 'Unentschieden' : dname(S.users[pick]))}</b> · Quote <b>${fmtOdds(qq)}</b>${old && old.pick !== pick ? '<small>(ersetzt deinen bisherigen Tipp)</small>' : ''}` : '<span class="muted">Wähle oben, auf wen du tippst.</span>';
       win.textContent = pick && v ? `${Math.round(v * qq)} ${COIN}` : '–'; ok.disabled = !pick;
     };
     opts.forEach(x => x.onclick = () => { pick = x.dataset.pick; upd(); });
@@ -777,7 +768,7 @@ function openBet(t, mid, pick) {
       if (!pick) return;
       if (!(stake >= 1 && stake <= avail)) return toast(`Einsatz zwischen 1 und ${avail} ${COIN}.`, 'err');
       const name = pick === 'draw' ? 'Remis' : dname(S.users[pick]);
-      const odds = matchOddsFor(t, m, pick, me, stake);
+      const odds = o[pick];
       if (await run(() => db.saveBet({ tid: t.id, mid, uid: me, pick, stake, odds, at: Date.now() }), `Tipp gesetzt: ${stake} ${COIN} auf ${name} zu ${fmtOdds(odds)}`)) closeModal();
     };
     const del = root.querySelector('#bt-del');
@@ -798,18 +789,17 @@ function openWinBet(t, pick) {
     <div class="chips bet-quick">${[5, 10, 25, 50].filter(v => v < avail).map(v => `<button type="button" class="chip" data-v="${v}">${v}</button>`).join('')}<button type="button" class="chip" data-v="${avail}">Alles (${avail})</button></div>
     <p class="bet-win">Möglicher Gewinn: <b id="bt-win"></b></p>
     <div class="btn-row"><button class="btn" id="bt-ok">✓ Auf ${esc(dname(u))} setzen</button>${old ? '<button class="btn ghost danger" id="bt-del">Siegertipp zurückziehen</button>' : ''}</div>
-    <p class="hint">Die angezeigte Quote enthält schon deinen Einsatz – je mehr du setzt, desto weiter sinkt sie. Ein Siegertipp pro Turnier. Fliegt dein Spieler raus, ist der Einsatz weg; gewinnt er das Turnier, wird ausgezahlt. Die Quoten ergeben sich aus den Einsätzen aller Spieler.</p>`}
+    <p class="hint">Du bekommst genau die angezeigte Quote – erst danach bewegt sie sich für die Nächsten. Ein Siegertipp pro Turnier. Fliegt dein Spieler raus, ist der Einsatz weg; gewinnt er das Turnier, wird ausgezahlt. Die Quoten ergeben sich aus den Einsätzen aller Spieler.</p>`}
     <a class="link-btn2 wb-det" href="#/spieler/${pick}">Spielerprofil →</a>`, root => {
     if (why) return;
     const inp = root.querySelector('#bt-stake'), win = root.querySelector('#bt-win');
-    const qb = root.querySelector('.wb-q b');
-    const upd = () => { const v = Math.max(0, Math.min(avail, parseInt(inp.value, 10) || 0)), qq = winOddsFor(t, pick, me, v || 1); qb.textContent = fmtOdds(qq); win.textContent = v ? `${Math.round(v * qq)} ${COIN}` : '–'; };
+    const upd = () => { const v = Math.max(0, Math.min(avail, parseInt(inp.value, 10) || 0)), qq = q; win.textContent = v ? `${Math.round(v * qq)} ${COIN}` : '–'; };
     inp.oninput = upd; upd();
     root.querySelectorAll('.bet-quick .chip').forEach(c => c.onclick = () => { inp.value = c.dataset.v; upd(); });
     root.querySelector('#bt-ok').onclick = async () => {
       const stake = parseInt(inp.value, 10);
       if (!(stake >= 1 && stake <= avail)) return toast(`Einsatz zwischen 1 und ${avail} ${COIN}.`, 'err');
-      const odds = winOddsFor(t, pick, me, stake);
+      const odds = q;
       if (await run(() => db.saveBet({ tid: t.id, mid: WIN, uid: me, pick, stake, odds, at: Date.now() }), `Siegertipp: ${stake} ${COIN} auf ${dname(u)} zu ${fmtOdds(odds)}`)) closeModal();
     };
     const del = root.querySelector('#bt-del');
