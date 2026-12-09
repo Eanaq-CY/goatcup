@@ -180,7 +180,7 @@ function computeCards() {
 
 // Elo (Zahl oben links): sammelt sich dauerhaft an und fällt nie.
 // Ohne Goatcup-Sieg ist bei 99 Schluss – erst ein Cup-Sieg öffnet die Grenze nach oben.
-const ELO = { base: 60, win: 1, draw: 0.5, tour: 1, third: 3, second: 5, title: 10, cap: 99 };
+const ELO = { base: 60, win: 1, draw: 0.5, tour: 1, third: 1, second: 3, title: 5, cap: 99 };
 function eloOf(id) {
   const s = statOf(id);
   const raw = Math.floor(ELO.base + s.won * ELO.win + s.draw * ELO.draw + s.tournaments * ELO.tour + s.third * ELO.third + s.second * ELO.second + s.titles * ELO.title);
@@ -239,7 +239,7 @@ function cardLegendHTML() {
       <div><span>🏆 Goatcup-Sieg</span><b>+${ELO.title}</b></div>
     </div>
     <div class="elo-cap"><b>🔒 Die 99er-Grenze</b><span>Ohne Goatcup-Sieg ist bei <b>99</b> Schluss. Erst wer einmal einen Cup gewinnt, wird <b>Icon</b> und kann über 99 hinaus leveln – für immer. In der <b>Ruhmeshalle</b> stehen alle Sieger nebeneinander, sortiert nach Elo.</span></div>
-    <p class="hint"><b>Beispiel:</b> 12 Siege, 2 Unentschieden, 3 Turniere, 1× Zweiter → 60 + 12 + 1 + 3 + 5 = <b>81</b>.</p>
+    <p class="hint"><b>Beispiel:</b> 12 Siege, 2 Unentschieden, 3 Turniere, 1× Zweiter → 60 + 12 + 1 + 3 + 3 = <b>79</b>.</p>
     <h3 class="sub-h">Position</h3>
     <p class="hint">Die Position unter der Elo richtet sich nach deinen <b>Toren pro Spiel</b>:</p>
     <div class="ovr-tbl pos">

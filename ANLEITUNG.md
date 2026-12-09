@@ -90,7 +90,7 @@ Jeder Spieler hat genau eine Karte – die seltenste, die er gerade verdient. We
 
 ## Elo & Ruhmeshalle
 Die Zahl oben links auf der Karte ist die **Elo**. Sie sammelt sich dauerhaft an und fällt nie:
-Start 60 · Sieg +1 · Unentschieden +0,5 · Turnier gespielt +1 · 3. Platz +3 · 2. Platz +5 · Goatcup-Sieg +10.
+Start 60 · Sieg +1 · Unentschieden +0,5 · Turnier gespielt +1 · 3. Platz +1 · 2. Platz +3 · Goatcup-Sieg +5.
 Ohne Cup-Sieg ist bei **99** Schluss (🔒). Wer einen Goatcup gewinnt, kann unbegrenzt weiter leveln.
 Unter **Spieler** stehen alle Sieger in der **Ruhmeshalle** nach Elo sortiert (#1 = Bester von allen), darunter die **Herausforderer**.
 Die Werte (Startwert, Punkte) stehen in `js/app.js` in der Konstante `ELO` und lassen sich dort leicht ändern.
