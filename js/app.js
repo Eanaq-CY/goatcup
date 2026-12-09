@@ -624,7 +624,7 @@ function pageSpieler() {
     ${legends.length ? `<section class="legends"><div class="legends-h"><h2>🏛️ Ruhmeshalle</h2><p>Alle Goatcup-Sieger – ihre Elo ist nach oben offen. Wer hier ganz vorne steht, ist der Beste von allen.</p></div>
       <div class="futgrid">${legends.map(slot).join('')}</div></section>` : ''}
     ${golds.length ? `<section class="golds"><div class="legends-h"><h2>Herausforderer</h2><p>Noch ohne Cup-Sieg – Elo maximal <b>99</b>. Der Weg nach oben führt nur über einen Goatcup-Sieg.</p></div>
-      <div class="futgrid">${golds.map(slot).join('')}</div></section>` : ''}`
+      <div class="futgrid">${golds.map((x, i) => slot(x, legends.length + i)).join('')}</div></section>` : ''}`
     : empty('Noch keine Spieler. Registriert euch unter „Profil“!');
   if (rk.length) h += section('Hall of Fame / Shame', hallOfFameHTML());
   return { html: h, mount() {

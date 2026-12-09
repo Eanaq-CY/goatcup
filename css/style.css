@@ -811,7 +811,6 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .legends .legends-h h2 { color: #f3d98b; }
 .legends-h p { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
 .golds .legends-h { padding: 0 4px; }
-.golds .fut-rank.r1, .golds .fut-rank.r2, .golds .fut-rank.r3 { background: #1b1f1d; color: var(--muted); border-color: var(--line); font-size: 13px; }
 .elo-cap { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; margin: 0 0 10px; border-radius: 12px;
   background: linear-gradient(135deg, rgba(243, 214, 119, .12), rgba(7, 244, 104, .06)); border: 1px solid rgba(243, 214, 119, .35); font-size: 13px; }
 .elo-cap b:first-child { font: 800 15px 'Saira Condensed', sans-serif; color: #f3d98b; }
