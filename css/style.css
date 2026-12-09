@@ -1079,7 +1079,7 @@ html, body { overflow-x: clip; }
 .bet-win b { color: #6ee7a8; font: 800 18px 'Saira Condensed', sans-serif; }
 .fv-list { display: flex; flex-direction: column; margin: 8px 0 12px; }
 .fv-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
-.fv-row span { flex: 1; font-weight: 600; }
+.fv-row > span:not(.av) { flex: 1; font-weight: 600; }
 .fv-row input { width: 82px; padding: 8px 10px; text-align: center; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; font-size: 15px; }
 .bet-row { padding: 5px 0; }
 .bet-meta { margin-bottom: 3px; }
@@ -1100,7 +1100,7 @@ html, body { overflow-x: clip; }
 .wb-opts { display: flex; gap: 8px; margin: 4px 0 12px; }
 .wb-opt { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 6px; border-radius: 12px 12px 20px 20px; cursor: pointer; font: inherit; color: #fff;
   background: var(--bgc, rgba(255, 255, 255, .04)); border: 0; box-shadow: inset 0 0 0 1.5px var(--ln, var(--line)), 0 3px 10px rgba(0, 0, 0, .35); transition: transform .12s, box-shadow .2s; }
-.wb-opt span { max-width: 100%; font: 800 13px 'Saira Condensed', sans-serif; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.wb-opt > span:not(.av):not(.wb-x) { max-width: 100%; font: 800 13px 'Saira Condensed', sans-serif; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
 .wb-opt b { font: 800 17px/1 'Saira Condensed', sans-serif; color: #fff; background: rgba(0, 0, 0, .45); padding: 3px 10px; border-radius: 99px; }
 .wb-opt[data-pick="draw"] { flex: 0 0 74px; }
 .wb-x { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .08); font: 800 20px 'Saira Condensed', sans-serif; }
@@ -1109,3 +1109,8 @@ html, body { overflow-x: clip; }
 .wb-opt.fut-gold span, .wb-opt.fut-icon span { color: #2a1f03; text-shadow: none; }
 .wb-why { text-align: center; color: var(--muted); margin: 4px 0 10px; }
 .wb-det { display: block; margin: 10px auto 0; }
+.wb-pool { margin: -4px 0 12px; text-align: center; }
+.wb-pool small { color: var(--muted); font-size: 11.5px; }
+.wb-pool b { color: #ffe08a; }
+.wb-bar { display: flex; height: 6px; border-radius: 99px; overflow: hidden; gap: 2px; margin-bottom: 5px; }
+.wb-bar i { min-width: 2px; } .wb-bar .a { background: #4fa3ff; } .wb-bar .d { background: #8b93a7; } .wb-bar .b { background: #ff6b7a; }

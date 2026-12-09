@@ -100,7 +100,7 @@ Bekommt man eine neue Spezialkarte, startet beim nächsten Öffnen des eigenen P
 ## Wetten & Favoriten (nur während ein Turnier läuft)
 Auf der Startseite erscheinen beim laufenden Turnier:
 - **⭐ Favoriten** über dem Turnierbaum: Quote auf den Turniersieg für alle, die noch im Rennen sind (automatisch aus der Elo). Admins können über ⚙️ einzelne Quoten selbst festlegen oder die Liste ausblenden.
-- **🎲 Quoten** stehen klein in den Kacheln bei „Nächste Spiele“ (1 / X / 2, X = Remis in Gruppen-/Ligaspielen). Ein Tipp aufs Spiel öffnet das **Wettbüro**: Spieler wählen dort ihren Tipp und setzen **Goat-Coins** (🪙, Spielgeld ohne echten Wert). Jeder startet pro Turnier mit 100 🪙, die Quote wird beim Setzen festgeschrieben, auf eigene Spiele kann man nicht wetten. Sobald das Ergebnis eingetragen ist, wird automatisch ausgezahlt; das Wettbüro unter dem Turnierbaum zeigt Guthaben, letzte Ergebnisse und die besten Tipper.
+- **🎲 Quoten** stehen klein in den Kacheln bei „Nächste Spiele“ (1 / X / 2, X = Remis in Gruppen-/Ligaspielen). Ein Tipp aufs Spiel öffnet das **Wettbüro**: Spieler wählen dort ihren Tipp und setzen **Goat-Coins** (🪙, Spielgeld ohne echten Wert). Jeder startet pro Turnier mit 100 🪙. Die Quoten ergeben sich aus den Einsätzen aller Spieler: Wo viel Geld drauf liegt, sinkt die Quote (zu Beginn liegt ein kleiner Start-Pott nach Elo im Topf). Die eigene Quote wird beim Setzen festgeschrieben, auf eigene Spiele kann man nicht wetten. Sobald das Ergebnis eingetragen ist, wird automatisch ausgezahlt; das Wettbüro unter dem Turnierbaum zeigt Guthaben, letzte Ergebnisse und die besten Tipper.
 - Dafür müssen die aktuellen `firestore.rules` (Abschnitt `bets`) in der Firebase-Konsole veröffentlicht sein.
 
 ## Le Cup (Interview)

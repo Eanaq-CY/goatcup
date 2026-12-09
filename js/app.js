@@ -397,7 +397,7 @@ function matchRow({ t, m }, short = false, bet = false) {
   const pens = m.pen1 != null ? `<small>n.E. ${m.pen1}:${m.pen2}</small>` : '';
   const when = m.playedAt ? fmtDate(m.playedAt) : (m.when ? fmtWhen(m.when) : '');
   const played = B.isPlayed(m);
-  const odds = bet && !played && B.isPlayable(m) ? matchOdds(m) : null, mb = odds ? myBet(t, m.id) : null;
+  const odds = bet && !played && B.isPlayable(m) ? matchOdds(t, m) : null, mb = odds ? myBet(t, m.id) : null;
   const oc = (pick, lbl) => `<span class="mo${mb?.pick === pick ? ' on' : ''}">${lbl}<b>${fmtOdds(odds[pick])}</b></span>`;
   return `<button class="mrow${odds ? ' has-odds' : ''}" data-t="${t.id}" ${odds ? 'data-betm' : 'data-match'}="${m.id}">
     <div class="mrow-meta"><span>${short || t.format === 'single' ? '' : esc(t.name) + ' · '}${esc(B.matchLabel(t, m))}</span><span>${esc(when)}</span></div>
@@ -600,11 +600,25 @@ const fmtOdds = x => (+x).toFixed(2).replace('.', ',');
 const strength = id => eloOf(id).raw;
 const toOdds = (p, max = 15) => Math.min(max, Math.max(1.05, r2(0.93 / Math.max(p, 0.001))));
 const drawable = m => m.round === 'g' || m.round === 's';
-// Quote aus dem Elo-Unterschied; in Gruppen-/Ligaspielen zusätzlich Unentschieden
-function matchOdds(m) {
+// Quoten entstehen aus den Einsätzen der Spieler (Wett-Pott): Je mehr Coins auf einen Ausgang gesetzt werden,
+// desto niedriger wird seine Quote. Damit das erste Spiel nicht leer startet, liegt ein kleiner Start-Pott
+// (BET_SEED Coins) im Topf, verteilt nach der Elo-Einschätzung. Die Quote wird beim Setzen festgeschrieben.
+const BET_SEED = 60;
+function eloSplit(m) {
   let p1 = 1 / (1 + Math.pow(10, (strength(m.p2) - strength(m.p1)) / 60)), p2 = 1 - p1, pd = 0;
   if (drawable(m)) { pd = 0.24 * (1 - Math.abs(p1 - p2)); p1 *= 1 - pd; p2 *= 1 - pd; }
-  return { [m.p1]: toOdds(p1), [m.p2]: toOdds(p2), draw: pd ? toOdds(pd) : null };
+  return { [m.p1]: p1, [m.p2]: p2, ...(pd ? { draw: pd } : {}) };
+}
+function matchPool(t, m) {
+  const keys = [m.p1, m.p2, ...(drawable(m) ? ['draw'] : [])], st = Object.fromEntries(keys.map(k => [k, 0]));
+  let n = 0;
+  for (const b of S.bets) if (b.tid === t.id && b.mid === m.id && b.pick in st) { st[b.pick] += b.stake; n++; }
+  return { keys, st, n, total: keys.reduce((a, k) => a + st[k], 0) };
+}
+function matchOdds(t, m) {
+  const prior = eloSplit(m), pool = matchPool(t, m), sum = pool.total + BET_SEED, o = { draw: null };
+  for (const k of pool.keys) o[k] = toOdds((pool.st[k] + BET_SEED * prior[k]) / sum);
+  return o;
 }
 function betState(t, b) {
   const m = B.findMatch(t, b.mid);
@@ -664,7 +678,7 @@ function betsHTML(t) {
 function openBet(t, mid, pick) {
   const m = B.findMatch(t, mid); if (!m) return;
   const me = myUid(), own = me && (m.p1 === me || m.p2 === me), done = !B.isPlayable(m) || B.isPlayed(m);
-  const o = matchOdds(m), old = me ? myBet(t, mid) : null, avail = me ? wallet(t, me).bal + (old ? old.stake : 0) : 0;
+  const o = matchOdds(t, m), old = me ? myBet(t, mid) : null, avail = me ? wallet(t, me).bal + (old ? old.stake : 0) : 0;
   pick ||= old?.pick || null;
   const a = S.users[m.p1], b = S.users[m.p2];
   const opt = (p, label, u) => `<button type="button" class="wb-opt${u ? ' fut-' + cardInfo(u.id).tier : ''}" data-pick="${p}">
@@ -672,13 +686,16 @@ function openBet(t, mid, pick) {
   let why = !me ? 'Zum Wetten bitte <a href="#/profil">anmelden</a>.' : own ? 'Auf eigene Spiele kannst du nicht wetten.' : done ? 'Auf dieses Spiel kann nicht mehr gewettet werden.' : avail < 1 ? 'Kein Guthaben mehr – warte auf die Ergebnisse deiner offenen Tipps.' : '';
   showModal(`<div class="m-head"><small>🎲 Wettbüro · ${esc(t.name)}</small><h2>${esc(B.matchLabel(t, m))}</h2></div>
     <div class="wb-opts">${opt(m.p1, esc(dname(a)), a)}${o.draw ? opt('draw', 'Remis') : ''}${opt(m.p2, esc(dname(b)), b)}</div>
+    ${(() => { const pl = matchPool(t, m); return pl.n ? `<div class="wb-pool"><div class="wb-bar">${pl.keys.map(k => `<i style="flex:${pl.st[k] || 0.001}" class="${k === 'draw' ? 'd' : k === m.p1 ? 'a' : 'b'}"></i>`).join('')}</div>
+      <small>Im Pott: <b>${pl.total} ${COIN}</b> aus ${pl.n} ${pl.n === 1 ? 'Tipp' : 'Tipps'} · ${pl.keys.map(k => `${k === 'draw' ? 'Remis' : esc(dname(S.users[k]))} ${pl.st[k]}`).join(' · ')}</small></div>`
+      : '<div class="wb-pool"><small>Noch keine Tipps – die Quoten kommen aus der Elo und bewegen sich mit jedem Einsatz.</small></div>'; })()}
     ${why ? `<p class="wb-why">${why}</p>` : `
     <div class="wb-slip"><div class="bet-m-pick" id="bt-pick"></div>
     <label class="field"><span>Einsatz <small>verfügbar: ${avail} ${COIN}</small></span><input type="number" id="bt-stake" min="1" max="${avail}" inputmode="numeric" value="${old ? Math.min(old.stake, avail) : Math.min(10, avail)}"></label>
     <div class="chips bet-quick">${[5, 10, 25, 50].filter(v => v < avail).map(v => `<button type="button" class="chip" data-v="${v}">${v}</button>`).join('')}<button type="button" class="chip" data-v="${avail}">Alles (${avail})</button></div>
     <p class="bet-win">Möglicher Gewinn: <b id="bt-win"></b></p>
     <div class="btn-row"><button class="btn" id="bt-ok">✓ Tipp setzen</button>${old ? '<button class="btn ghost danger" id="bt-del">Tipp zurückziehen</button>' : ''}</div></div>
-    <p class="hint">Spielgeld ohne echten Wert. Die Quote wird beim Setzen festgeschrieben; ändern geht, bis das Ergebnis eingetragen ist.</p>`}
+    <p class="hint">Spielgeld ohne echten Wert. Die Quoten ergeben sich aus den Einsätzen aller Spieler – wo viel drauf liegt, sinkt die Quote. Deine Quote wird beim Setzen festgeschrieben; ändern geht, bis das Ergebnis eingetragen ist.</p>`}
     <button class="link-btn2 wb-det" id="wb-det">Spieldetails${isAdmin() ? ' &amp; Ergebnis eintragen' : ''} →</button>`, root => {
     root.querySelector('#wb-det').onclick = () => { closeModal(); openMatch(t.id, mid); };
     const opts = root.querySelectorAll('.wb-opt');
