@@ -839,3 +839,51 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .rk-elo i { font: 700 8px/1 'Saira Condensed', sans-serif; font-style: normal; letter-spacing: .12em; opacity: .85; }
 .rk-wrap { filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
 .rk-wrap { display: block; padding: 2px; clip-path: polygon(50% 0, 100% 10%, 100% 84%, 50% 100%, 0 84%, 0 10%); background: var(--fr); flex: none; }
+
+/* ================= GOAT – die krasseste Karte: Elektro-Blau, Blitze, Plasma, pulsierende Aura */
+.fut-goat { --fr: conic-gradient(from var(--ang), #ffffff, #00e5ff, #0047ff, #ffffff, #7af0ff, #ffd54a, #0047ff, #00e5ff, #ffffff);
+  --bgc: radial-gradient(ellipse at 65% 20%, #3ad6ff 0%, #1460ff 26%, #0a2fb8 50%, #04124f 78%, #01051c 100%);
+  --ray: rgba(170, 240, 255, .32); --spark: #ffffff; --glow: rgba(0, 200, 255, .95); }
+.fut.fut-goat { animation: futin .6s cubic-bezier(.2, .8, .2, 1) backwards, goatpulse 2.2s ease-in-out infinite; }
+@keyframes goatpulse {
+  0%, 100% { filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .55)) drop-shadow(0 0 10px rgba(0, 200, 255, .55)) drop-shadow(0 0 22px rgba(0, 90, 255, .4)); }
+  50% { filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .55)) drop-shadow(0 0 18px rgba(0, 230, 255, .95)) drop-shadow(0 0 40px rgba(40, 110, 255, .75)); } }
+.fut.fut-goat:hover, .fut.fut-goat.tilt { animation: none; filter: drop-shadow(0 16px 26px rgba(0, 0, 0, .6)) drop-shadow(0 0 26px rgba(0, 230, 255, 1)) drop-shadow(0 0 50px rgba(40, 110, 255, .8)); }
+/* Strahlenkranz hinter der Karte */
+.fut.fut-goat::before { content: ''; position: absolute; left: 50%; top: 45%; width: 150%; aspect-ratio: 1; translate: -50% -50%; z-index: -1; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, rgba(120, 230, 255, .55) 0deg 4deg, transparent 4deg 16deg);
+  -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 62%); mask-image: radial-gradient(circle, #000 18%, transparent 62%);
+  animation: futspin 18s linear infinite; }
+.fut-goat .fut-frame { animation: futring 1.8s linear infinite; padding: 3cqw; }
+.fut-goat .fut-rays { animation-duration: 14s; }
+.fut-goat .fut-sparks { animation-duration: 3.2s; opacity: 1; }
+.fut-goat .fut-plasma { inset: -30%; pointer-events: none; mix-blend-mode: screen; filter: blur(5cqw); opacity: .85;
+  background: radial-gradient(circle at 30% 40%, rgba(0, 255, 255, .55), transparent 30%), radial-gradient(circle at 75% 70%, rgba(80, 120, 255, .7), transparent 32%),
+              radial-gradient(circle at 60% 20%, rgba(255, 255, 255, .35), transparent 22%);
+  animation: plasma 6s ease-in-out infinite alternate; }
+@keyframes plasma { 0% { transform: translate(-6%, 4%) rotate(0deg) scale(1); } 50% { transform: translate(5%, -4%) rotate(30deg) scale(1.1); } 100% { transform: translate(-3%, -6%) rotate(-20deg) scale(.95); } }
+.fut-goat .fut-beams { inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(115deg, transparent 30%, rgba(200, 245, 255, .45) 34%, transparent 38%), linear-gradient(115deg, transparent 52%, rgba(200, 245, 255, .3) 54%, transparent 56%);
+  background-size: 300% 100%; animation: beams 3.5s linear infinite; }
+@keyframes beams { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.fut-goat .fut-bolts { inset: 0 0 25% 0; pointer-events: none; z-index: 1; }
+.fut-goat .fut-bolts svg { width: 100%; height: 100%; overflow: visible; }
+.fut-goat .fut-bolts path { fill: none; stroke: #fff; stroke-width: 1.1; stroke-linejoin: round; vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 1.5px #7af0ff) drop-shadow(0 0 4px #00c8ff); opacity: 0; animation: bolt 3.4s steps(1) infinite; }
+.fut-goat .fut-bolts .b2 { animation-delay: 1.1s; }
+.fut-goat .fut-bolts .b3 { animation-delay: 2.3s; }
+@keyframes bolt { 0% { opacity: 0; } 2% { opacity: 1; } 4% { opacity: .2; } 6% { opacity: 1; } 9%, 100% { opacity: 0; } }
+.fut-goat .fut-in::before { content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none; mix-blend-mode: color-dodge; opacity: .35;
+  background: linear-gradient(125deg, transparent 20%, rgba(255, 60, 200, .6) 35%, rgba(60, 255, 230, .6) 48%, rgba(255, 240, 80, .55) 60%, transparent 75%);
+  background-size: 250% 250%; animation: goatholo 5s linear infinite; }
+@keyframes goatholo { from { background-position: 0% 0%; } to { background-position: 250% 250%; } }
+.fut-goat .fut-photo { z-index: 2; filter: drop-shadow(0 0 2.5cqw rgba(120, 230, 255, .9)); }
+.fut-goat .fut-l, .fut-goat .fut-name, .fut-goat .fut-stats, .fut-goat .fut-stars { z-index: 3; }
+.fut-goat .fut-ovr { animation: ovrflash 2.2s ease-in-out infinite; }
+@keyframes ovrflash { 50% { filter: drop-shadow(0 0 3cqw rgba(160, 240, 255, 1)) brightness(1.25); } }
+.fut-goat .fut-name { background: linear-gradient(90deg, #ffffff 0%, #7af0ff 25%, #ffffff 50%, #ffd54a 75%, #ffffff 100%); background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: namefx 3s linear infinite; text-shadow: none; filter: drop-shadow(0 0 1.5cqw rgba(0, 200, 255, .9)); }
+@keyframes namefx { to { background-position: -200% 0; } }
+.fut-goat .fut-stars { top: 87.5%; font: 800 3.9cqw/1 'Saira Condensed', sans-serif; letter-spacing: .14em; color: #fff; opacity: 1;
+  text-shadow: 0 0 1.5cqw #00e5ff, 0 0 3cqw #0047ff; animation: ovrflash 2.2s ease-in-out infinite; }
+.fut-goat .fut-crown { width: 15cqw; top: -.6%; filter: drop-shadow(0 0 2cqw rgba(255, 215, 80, 1)) drop-shadow(0 0 4cqw rgba(0, 200, 255, .8)); z-index: 5; }
