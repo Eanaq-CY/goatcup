@@ -346,16 +346,16 @@ function matchCard(t, m, lookup) {
     const u = lookup(m.winner);
     return `<div class="match bye"><div class="row win">${avatar(u, 'xs')}<span class="nm">${esc(dname(u))}</span><span class="sc">✓</span></div><div class="row free"><span class="nm">direkt weiter</span></div></div>`;
   }
-  const row = (p, s, pen) => {
+  const row = (p, s, pen, extra = '') => {
     const u = p ? lookup(p) : null;
     const cls = m.winner ? (m.winner === p ? 'win' : 'lose') : '';
-    return `<div class="row ${cls}">${p ? avatar(u, 'xs') : '<span class="av av-xs av-none"></span>'}<span class="nm">${p ? esc(dname(u)) : '<i>offen</i>'}</span><span class="sc">${s ?? ''}${pen != null ? `<small>(${pen})</small>` : ''}</span></div>`;
+    return `<div class="row ${cls}">${extra}${p ? avatar(u, 'xs') : '<span class="av av-xs av-none"></span>'}<span class="nm">${p ? esc(dname(u)) : '<i>offen</i>'}</span><span class="sc">${s ?? ''}${pen != null ? `<small>(${pen})</small>` : ''}</span></div>`;
   };
   const live = !m.winner && B.isPlayable(m);
   const meta = m.when && !m.winner ? `<div class="mwhen">📅 ${esc(fmtWhen(m.when))}</div>` : '';
   const attrs = t.preview ? '' : `data-t="${t.id}" data-match="${m.id}"`;
   const clock = t.preview ? '' : timerChip(t, m);
-  return `<button class="match${live ? ' live' : ''}" ${attrs}>${meta}${row(m.p1, m.s1, m.pen1)}${row(m.p2, m.s2, m.pen2)}${clock ? `<div class="mclock">${clock}</div>` : ''}</button>`;
+  return `<button class="match${live ? ' live' : ''}" ${attrs}>${meta}${row(m.p1, m.s1, m.pen1)}${row(m.p2, m.s2, m.pen2, clock ? `<span class="mclock${B.isPlayed(m) ? ' sc-gap' : ''}">${clock}</span>` : '')}</button>`;
 }
 
 function bracketHTML(t, lookup = userById) {

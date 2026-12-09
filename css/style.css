@@ -1264,5 +1264,8 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
   .mtimer em { font-size: 12px; }
 }
 /* Stoppuhr in den Spielkarten des K.-o.-Baums */
-.mclock { display: flex; justify-content: flex-end; padding: 5px 8px 3px; border-top: 1px solid rgba(255, 255, 255, .04); }
-.mclock .mtimer { font-size: 12.5px; padding: 3px 10px; min-height: 26px; }
+.match .row { position: relative; }
+.mclock { position: absolute; right: 8px; top: 0; transform: translateY(-50%); z-index: 1; line-height: 0; }
+.mclock.sc-gap { right: 36px; }   /* bei gespielten Spielen links neben den Toren */
+.mclock .mtimer { font-size: 11.5px; padding: 2px 8px; min-height: 0; line-height: 1.5; background: var(--card); box-shadow: 0 0 0 3px var(--card); }
+.mclock .mtimer.run { background: #3a1d1f; }
