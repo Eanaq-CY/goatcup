@@ -1143,3 +1143,6 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 .fv-prev b { color: var(--gold); font-weight: 700; }
 .fv-row > .fv-step { flex: none; }
 .fav-h { flex-wrap: nowrap; } .fav-h b { white-space: nowrap; }
+.wb-form { display: flex; gap: 3px; min-height: 8px; font-style: normal; font-size: 10px; color: var(--muted); align-items: center; }
+.wb-form i { width: 8px; height: 8px; border-radius: 50%; }
+.wb-form .w { background: #3ddc84; } .wb-form .l { background: #ff5c6c; } .wb-form .d { background: #9aa3b5; }

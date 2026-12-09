@@ -598,15 +598,29 @@ function pageHome() {
 const BET_START = 100, COIN = '🪙';
 const r2 = x => Math.round(x * 100) / 100;
 const fmtOdds = x => (+x).toFixed(2).replace('.', ',');
-const strength = id => eloOf(id).raw;
+// Stärke für die Quoten = Elo + Form im laufenden Turnier (Sieg +8, Remis +1, Niederlage −8, Tordifferenz ±1 je Tor, max. ±3 pro Spiel)
+const FORM = { win: 8, draw: 1, loss: -8, goal: 1, goalCap: 3 };
+function form(t, id) {
+  let f = 0;
+  if (t) for (const m of B.allMatches(t)) {
+    if (!B.isPlayed(m) || (m.p1 !== id && m.p2 !== id)) continue;
+    const me1 = m.p1 === id, gd = (me1 ? m.s1 - m.s2 : m.s2 - m.s1);
+    f += !m.winner ? FORM.draw : m.winner === id ? FORM.win : FORM.loss;
+    f += Math.max(-FORM.goalCap, Math.min(FORM.goalCap, gd * FORM.goal));
+  }
+  return f;
+}
+const formDots = (t, id) => B.allMatches(t).filter(m => B.isPlayed(m) && (m.p1 === id || m.p2 === id)).slice(-5)
+  .map(m => `<i class="${!m.winner ? 'd' : m.winner === id ? 'w' : 'l'}"></i>`).join('');
+const strength = (id, t) => eloOf(id).raw + form(t, id);
 const toOdds = (p, max = 15) => Math.min(max, Math.max(1.05, r2(0.93 / Math.max(p, 0.001))));
 const drawable = m => m.round === 'g' || m.round === 's';
 // Quoten entstehen aus den Einsätzen der Spieler (Wett-Pott): Je mehr Coins auf einen Ausgang gesetzt werden,
 // desto niedriger wird seine Quote. Damit das erste Spiel nicht leer startet, liegt ein kleiner Start-Pott
 // (BET_SEED Coins) im Topf, verteilt nach der Elo-Einschätzung. Die Quote wird beim Setzen festgeschrieben.
 const BET_SEED = 100;
-function eloSplit(m) {
-  let p1 = 1 / (1 + Math.pow(10, (strength(m.p2) - strength(m.p1)) / 60)), p2 = 1 - p1, pd = 0;
+function eloSplit(t, m) {
+  let p1 = 1 / (1 + Math.pow(10, (strength(m.p2, t) - strength(m.p1, t)) / 60)), p2 = 1 - p1, pd = 0;
   if (drawable(m)) { pd = 0.24 * (1 - Math.abs(p1 - p2)); p1 *= 1 - pd; p2 *= 1 - pd; }
   return { [m.p1]: p1, [m.p2]: p2, ...(pd ? { draw: pd } : {}) };
 }
@@ -617,13 +631,13 @@ function matchPool(t, m, excl) {
   return { keys, st, n, total: keys.reduce((a, k) => a + st[k], 0) };
 }
 function matchOdds(t, m) {
-  const prior = eloSplit(m), pool = matchPool(t, m), sum = pool.total + BET_SEED, o = { draw: null };
+  const prior = eloSplit(t, m), pool = matchPool(t, m), sum = pool.total + BET_SEED, o = { draw: null };
   for (const k of pool.keys) o[k] = toOdds((pool.st[k] + BET_SEED * prior[k]) / sum);
   return o;
 }
 // Quote, die man bekommt – der eigene Einsatz fließt schon mit ein (der eigene alte Tipp nicht)
 function matchOddsFor(t, m, pick, uid, stake) {
-  const prior = eloSplit(m), pool = matchPool(t, m, uid);
+  const prior = eloSplit(t, m), pool = matchPool(t, m, uid);
   return toOdds((pool.st[pick] + stake + BET_SEED * prior[pick]) / (pool.total + stake + BET_SEED));
 }
 const WIN = 'win'; // mid für Wetten auf den Turniersieger
@@ -668,12 +682,12 @@ function winPool(t, excl) {
   return { alive, st, n, total: alive.reduce((a, k) => a + st[k], 0) };
 }
 function winOddsFor(t, pick, uid, stake) {
-  const pool = winPool(t, uid), w = id => Math.pow(10, strength(id) / 80), wsum = pool.alive.reduce((a, id) => a + w(id), 0) || 1;
+  const pool = winPool(t, uid), w = id => Math.pow(10, strength(id, t) / 80), wsum = pool.alive.reduce((a, id) => a + w(id), 0) || 1;
   return toOdds((pool.st[pick] + stake + WIN_SEED * w(pick) / wsum) / (pool.total + stake + WIN_SEED), 50);
 }
 function favorites(t) {
   const pool = winPool(t), alive = pool.alive;
-  const w = Object.fromEntries(alive.map(id => [id, Math.pow(10, strength(id) / 80)]));
+  const w = Object.fromEntries(alive.map(id => [id, Math.pow(10, strength(id, t) / 80)]));
   const wsum = Object.values(w).reduce((a, b) => a + b, 0) || 1, sum = pool.total + WIN_SEED;
   return alive.map(id => ({ id, odds: toOdds((pool.st[id] + WIN_SEED * w[id] / wsum) / sum, 50), stake: pool.st[id] }))
     .sort((a, b) => a.odds - b.odds || dname(S.users[a.id]).localeCompare(dname(S.users[b.id])));
@@ -723,13 +737,13 @@ function openBet(t, mid, pick) {
   pick ||= old?.pick || null;
   const a = S.users[m.p1], b = S.users[m.p2];
   const opt = (p, label, u) => `<button type="button" class="wb-opt${u ? ' fut-' + cardInfo(u.id).tier : ''}" data-pick="${p}">
-    ${u ? avatar(u, 'md') : '<span class="wb-x">X</span>'}<span>${label}</span><b>${fmtOdds(o[p])}</b></button>`;
+    ${u ? avatar(u, 'md') : '<span class="wb-x">X</span>'}<span>${label}</span>${u ? `<em class="wb-form">${formDots(t, u.id) || '–'}</em>` : '<em class="wb-form"></em>'}<b>${fmtOdds(o[p])}</b></button>`;
   let why = !me ? 'Zum Wetten bitte <a href="#/profil">anmelden</a>.' : own ? 'Auf eigene Spiele kannst du nicht wetten.' : done ? 'Auf dieses Spiel kann nicht mehr gewettet werden.' : avail < 1 ? 'Kein Guthaben mehr – warte auf die Ergebnisse deiner offenen Tipps.' : '';
   showModal(`<div class="m-head"><small>🎲 Wettbüro · ${esc(t.name)}</small><h2>${esc(B.matchLabel(t, m))}</h2></div>
     <div class="wb-opts">${opt(m.p1, esc(dname(a)), a)}${o.draw ? opt('draw', 'Remis') : ''}${opt(m.p2, esc(dname(b)), b)}</div>
     ${(() => { const pl = matchPool(t, m); return pl.n ? `<div class="wb-pool"><div class="wb-bar">${pl.keys.map(k => `<i style="flex:${pl.st[k] || 0.001}" class="${k === 'draw' ? 'd' : k === m.p1 ? 'a' : 'b'}"></i>`).join('')}</div>
       <small>Im Pott: <b>${pl.total} ${COIN}</b> aus ${pl.n} ${pl.n === 1 ? 'Tipp' : 'Tipps'} · ${pl.keys.map(k => `${k === 'draw' ? 'Remis' : esc(dname(S.users[k]))} ${pl.st[k]}`).join(' · ')}</small></div>`
-      : '<div class="wb-pool"><small>Noch keine Tipps – die Quoten kommen aus der Elo und bewegen sich mit jedem Einsatz.</small></div>'; })()}
+      : '<div class="wb-pool"><small>Noch keine Tipps – die Quoten kommen aus Elo und Turnierform und bewegen sich mit jedem Einsatz.</small></div>'; })()}
     ${why ? `<p class="wb-why">${why}</p>` : `
     <div class="wb-slip"><div class="bet-m-pick" id="bt-pick"></div>
     <label class="field"><span>Einsatz <small>verfügbar: ${avail} ${COIN}</small></span><input type="number" id="bt-stake" min="1" max="${avail}" inputmode="numeric" value="${old ? Math.min(old.stake, avail) : Math.min(10, avail)}"></label>
