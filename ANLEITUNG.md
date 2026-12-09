@@ -104,6 +104,9 @@ Auf der Startseite erscheinen beim laufenden Turnier:
 - **🎲 Quoten** stehen klein in den Kacheln bei „Nächste Spiele“ (1 / X / 2, X = Remis in Gruppen-/Ligaspielen). Ein Tipp aufs Spiel öffnet das **Wettbüro**: Spieler wählen dort ihren Tipp und setzen **Goat-Coins** (🪙, Spielgeld ohne echten Wert). Jeder startet pro Turnier mit 100 🪙. Die Quoten ergeben sich aus den Einsätzen aller Spieler: Wo viel Geld drauf liegt, sinkt die Quote (zu Beginn liegt ein kleiner Start-Pott im Topf, verteilt nach Elo und Form im laufenden Turnier: Sieg stärkt, Niederlage schwächt). Man bekommt genau die angezeigte Quote; erst danach bewegt sie sich für die Nächsten, auf eigene Spiele kann man nicht wetten. Sobald das Ergebnis eingetragen ist, wird automatisch ausgezahlt; das Wettbüro unter dem Turnierbaum zeigt Guthaben, letzte Ergebnisse und die besten Tipper.
 - Dafür müssen die aktuellen `firestore.rules` (Abschnitt `bets`) in der Firebase-Konsole veröffentlicht sein.
 
+## Spiel um den letzten Platz 🤡
+Beim Anlegen eines Turniers standardmäßig an (Schalter „Spiel um den letzten Platz“). Es spielen die beiden Schwächsten, die sonst gemeinsam Letzter wären: bei Gruppen die zwei schwächsten Gruppenletzten (bei einer Gruppe die letzten beiden der Tabelle), bei Lucky Loser die zwei Ausgeschiedenen mit der höchsten Niederlage, im K.-o.-Baum (ab 5 Spielern) die zwei Erstrunden-Verlierer mit der höchsten Niederlage. Sieger wird Vorletzter, Verlierer Letzter. Das Turnier ist erst fertig, wenn auch dieses Spiel gespielt ist. Laufende ältere Turniere bekommen das Spiel automatisch dazu; Ligen haben keins (die Tabelle entscheidet).
+
 ## Sounds der Live-Auslosung
 Die Sounds liegen in `sfx/` (Pixabay Content License, Quellen in `sfx/QUELLEN.txt`). Austauschen: einfach eine andere MP3 mit gleichem Namen ablegen (roll, riser, hit, braam, whoosh, fanfare). In der Auslosung schaltet 🔊/🔇 den Ton.
 

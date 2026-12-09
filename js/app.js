@@ -379,6 +379,8 @@ function bracketHTML(t, lookup = userById) {
   h += '</div></div>';
   const p3 = t.matches.find(m => m.round === 'p3');
   if (p3 && !p3.na) h += `<div class="p3"><div class="round-title">🥉 Spiel um Platz 3</div>${matchCard(t, p3, lookup)}</div>`;
+  const pl = t.matches.find(m => m.round === 'pl');
+  if (pl) h += `<div class="p3 plast"><div class="round-title">🤡 Spiel um den letzten Platz</div>${matchCard(t, pl, lookup)}</div>`;
   return h;
 }
 
@@ -411,7 +413,7 @@ function matchRow({ t, m }, short = false, bet = false) {
 function tournamentCard(t) {
   const w = t.winner ? userById(t.winner) : null;
   const done = B.allMatches(t).filter(B.isPlayed).length;
-  const total = B.stageMatches(t).length + (t.rounds ? t.matches.filter(m => !m.bye && !m.na).length : B.plan(t.players.length, t.format, { groups: t.groups?.length, advance: t.advance, thirdPlace: t.wantThird, double: t.double }).ko);
+  const total = B.stageMatches(t).length + (t.rounds ? t.matches.filter(m => !m.bye && !m.na).length : B.plan(t.players.length, t.format, { groups: t.groups?.length, advance: t.advance, thirdPlace: t.wantThird, double: t.double, lastPlace: t.wantLast }).ko);
   const pl = t.placements || {};
   const top = [1, 2, 3].flatMap(p => Object.keys(pl).filter(id => pl[id] === p).map(id => {
     const u = userById(id);
@@ -471,7 +473,7 @@ function bindFmt(idp, st) {
 }
 
 function planHTML(n, st, third = true) {
-  const p = B.plan(n, st.format, { groups: st.groups, advance: st.advance, thirdPlace: third, double: st.double });
+  const p = B.plan(n, st.format, { groups: st.groups, advance: st.advance, thirdPlace: third, double: st.double, lastPlace: st.last });
   const box = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
   let stats, txt;
   if (st.format === 'groups') {
@@ -499,7 +501,8 @@ function planHTML(n, st, third = true) {
          Wer direkt weiter ist, entscheidet das Los oder die Setzliste. 💡 Wenn niemand ein Freilos bekommen soll: „Gruppen + K.-o.“ oder „Lucky Loser“ wählen.`;
   }
   const total = p.stage + p.ko;
-  return `<div class="explain"><div class="ex-stats">${stats}</div><p>${txt} Insgesamt <b>${total} Spiele</b>.</p></div>`;
+  const lastTxt = p.last ? ` 🤡 Die beiden Schwächsten ${st.format === 'ko' ? 'der ersten Runde' : st.format === 'll' ? 'der Ausgeschiedenen' : 'Gruppenletzten'} spielen außerdem <b>um den letzten Platz</b>.` : '';
+  return `<div class="explain"><div class="ex-stats">${stats}</div><p>${txt}${lastTxt} Insgesamt <b>${total} Spiele</b>.</p></div>`;
 }
 
 function previewHTML(n, st, ids, lookup, third = true) {
@@ -1217,7 +1220,7 @@ function openProfileEditor(u) {
 }
 
 // ---------------------------------------------------------------- Neues Turnier / Nachtragen (Admin)
-const NT = { kind: 'live', sel: [], name: '', third: true, mode: 'random', format: 'groups', groups: 2, advance: 2, double: 0, date: '', places: {} };
+const NT = { kind: 'live', sel: [], name: '', third: true, last: true, mode: 'random', format: 'groups', groups: 2, advance: 2, double: 0, date: '', places: {} };
 function pageNeu() {
   if (!isAdmin()) return empty('Nur Admins können Turniere starten.', '<a class="btn" href="#/profil">Anmelden</a>');
   const users = Object.values(S.users).filter(u => NT.kind === 'past' || userCard(u) !== 'honor').sort((a, b) => dname(a).localeCompare(dname(b)));
@@ -1248,7 +1251,8 @@ function pageNeu() {
         <button data-mode="random" class="${NT.mode === 'random' ? 'on' : ''}">🎲 Zufällig</button>
         <button data-mode="seed" class="${NT.mode === 'seed' ? 'on' : ''}">📋 Setzliste</button></div>
         <small class="sub">${NT.mode === 'seed' ? 'Reihenfolge der Auswahl = Setzliste (Nr. 1 = stärkster Spieler). Starke Spieler werden auf verschiedene Gruppen/Baumhälften verteilt.' : 'Gruppen und Paarungen werden beim Start zufällig ausgelost.'}</small></div>
-      ${NT.format === 'league' ? '' : `<label class="switch"><input type="checkbox" id="nt-third"${NT.third ? ' checked' : ''}><span></span>Spiel um Platz 3</label>`}
+      ${NT.format === 'league' ? '' : `<label class="switch"><input type="checkbox" id="nt-third"${NT.third ? ' checked' : ''}><span></span>Spiel um Platz 3</label>
+      <label class="switch"><input type="checkbox" id="nt-last"${NT.last ? ' checked' : ''}><span></span>Spiel um den letzten Platz 🤡</label>`}
     </div>`;
     if (n >= 2) {
       h += section('Vorschau', planHTML(n, NT, NT.third) + (NT.mode === 'random' ? '<p class="hint">Vorschau in Auswahl-Reihenfolge – beim Start wird neu gemischt.</p>' : '') +
@@ -1274,6 +1278,7 @@ function pageNeu() {
       if (id && id !== true) { NT.sel.push(id); render(); }
     };
     const th = document.getElementById('nt-third'); if (th) th.onchange = e => { NT.third = e.target.checked; render(); };
+    const tl = document.getElementById('nt-last'); if (tl) tl.onchange = e => { NT.last = e.target.checked; render(); };
     mountPlacesForm(app, NT.places);
     const sp = document.getElementById('nt-save-past');
     if (sp) sp.onclick = async () => {
@@ -1286,7 +1291,7 @@ function pageNeu() {
     if (st) st.onclick = async () => {
       if (S.tournaments.some(t => t.status === 'running') && !confirm('Es läuft noch ein Turnier. Trotzdem ein neues starten?')) return;
       const players = NT.mode === 'random' ? B.shuffle(NT.sel) : [...NT.sel];
-      const t = B.createTournament({ name: NT.name.trim() || 'Goatcup', players, thirdPlace: NT.third, format: NT.format, groups: NT.groups, advance: NT.advance, double: !!NT.double });
+      const t = B.createTournament({ name: NT.name.trim() || 'Goatcup', players, thirdPlace: NT.third, lastPlace: NT.last, format: NT.format, groups: NT.groups, advance: NT.advance, double: !!NT.double });
       const save = async () => {
         const ok = await run(() => db.saveTournament(t), 'Turnier gestartet! 🏆');
         if (ok) { NT.sel = []; NT.name = ''; location.hash = '#/turnier/' + t.id; }

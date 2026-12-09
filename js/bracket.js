@@ -56,6 +56,7 @@ export function loser(m) {
 
 export function roundName(t, r) {
   if (r === 'p3') return 'Spiel um Platz 3';
+  if (r === 'pl') return 'Spiel um den letzten Platz';
   if (r === 'q') return 'Runde 1';
   if (r === 0 && t.rounds > 1 && t.matches.some(m => m.round === 0 && m.bye)) return 'Quali-Runde';
   return ROUND_NAMES[t.rounds - 1 - r] || `Runde ${r + 1}`;
@@ -83,7 +84,20 @@ export function suggestGroups(n) {
 }
 export function groupSizes(n, G) { return Array.from({ length: G }, (_, i) => Math.floor(n / G) + (i < n % G ? 1 : 0)); }
 
-export function plan(n, format, { groups, advance, thirdPlace = true, double = false } = {}) {
+export function plan(n, format, { groups, advance, thirdPlace = true, double = false, lastPlace = false } = {}) {
+  const p = planBase(n, format, { groups, advance, thirdPlace, double });
+  p.last = !!(lastPlace && p.ok && lastEligible(n, format, p));
+  if (p.last) p.ko += 1;
+  return p;
+}
+// Gibt es zwei Spieler, die sich den letzten Platz teilen würden? (nur dann wird er ausgespielt)
+function lastEligible(n, format, p) {
+  if (format === 'groups') return n - p.Q >= 2;
+  if (format === 'll') return p.W - p.LL >= 2;
+  if (format === 'ko') return p.rounds >= 3 && p.size / 2 - p.byes >= 2;
+  return false;
+}
+function planBase(n, format, { groups, advance, thirdPlace = true, double = false } = {}) {
   if (format === 'league') {
     const legs = double ? 2 : 1;
     return { ok: n >= 3, Q: 0, stage: binom2(n) * legs, ko: 0, minGames: (n - 1) * legs, byes: 0, legs };
@@ -133,9 +147,9 @@ function buildKO(seeds, wantThird) {
   return { matches, rounds: R, size, thirdPlace: tp };
 }
 
-export function createTournament({ name, players, thirdPlace = true, format = 'ko', groups = 2, advance = 2, double = false }) {
+export function createTournament({ name, players, thirdPlace = true, lastPlace = true, format = 'ko', groups = 2, advance = 2, double = false }) {
   const t = { id: newId(), name, createdAt: Date.now(), finishedAt: null, status: 'running', players: [...players],
-    format, wantThird: !!thirdPlace, thirdPlace: false, matches: [], rounds: 0, size: 0, placements: {}, winner: null, koPlayers: null };
+    format, wantThird: !!thirdPlace, wantLast: !!lastPlace && format !== 'league', thirdPlace: false, matches: [], rounds: 0, size: 0, placements: {}, winner: null, koPlayers: null };
   if (format === 'ko') Object.assign(t, buildKO(players, thirdPlace));
   else if (format === 'groups') {
     t.advance = advance;
@@ -232,7 +246,50 @@ export function sync(t) {
       t.koPlayers = q;
     }
   }
+  resets += syncLast(t);
   if (t.rounds) resets += propagate(t); else finalize(t);
+  return resets;
+}
+
+// ---------------------------------------------------------------- Spiel um den letzten Platz
+// Die beiden Schwächsten, die sonst gemeinsam Letzter wären, spielen es aus:
+//  groups – die zwei schwächsten Gruppenletzten (bei einer Gruppe: die letzten beiden der Tabelle)
+//  ll     – die zwei Verlierer mit der höchsten Niederlage, die nicht weitergekommen sind
+//  ko     – die zwei Erstrunden-Verlierer mit der höchsten Niederlage (ab Viertelfinale/Quali-Runde)
+const worse = (a, b) => a.pts - b.pts || (a.gf - a.ga) - (b.gf - b.ga) || a.gf - b.gf;
+export function lastPair(t) {
+  if (!t.wantLast) return null;
+  if (t.format === 'groups') {
+    if (!stageDone(t)) return null;
+    const tabs = t.groups.map(groupTable);
+    if (tabs.length === 1) { const tb = tabs[0]; return tb.length - t.advance >= 2 ? [tb[tb.length - 2].id, tb[tb.length - 1].id] : null; }
+    const lasts = tabs.filter(tb => tb.length > t.advance).map(tb => tb[tb.length - 1]).sort(worse);
+    return lasts.length >= 2 ? [lasts[1].id, lasts[0].id] : null;
+  }
+  if (t.format === 'll') {
+    if (!stageDone(t)) return null;
+    const q = qualifiers(t) || [], out = llRanking(t).losers.filter(x => !q.includes(x.id));
+    return out.length >= 2 ? [out[out.length - 2].id, out[out.length - 1].id] : null;
+  }
+  if (t.format === 'ko') {
+    if (t.rounds < 3) return null;
+    const r0 = t.matches.filter(m => m.round === 0 && !m.bye && m.p1 && m.p2);
+    if (r0.length < 2 || !r0.every(m => m.winner)) return null;
+    const ls = r0.map(m => { const l = loser(m), lg = l === m.p1 ? m.s1 : m.s2; return { id: l, d: Math.abs(m.s1 - m.s2), lg }; })
+      .sort((a, b) => b.d - a.d || a.lg - b.lg);
+    return [ls[1].id, ls[0].id];
+  }
+  return null;
+}
+function syncLast(t) {
+  let resets = 0;
+  // Ältere, noch laufende Turniere bekommen das Spiel um den letzten Platz automatisch dazu
+  if (t.wantLast === undefined && t.status === 'running' && ['groups', 'll', 'ko'].includes(t.format)) t.wantLast = true;
+  const pair = lastPair(t), i = t.matches.findIndex(m => m.round === 'pl');
+  if (!pair) { if (i >= 0) { if (t.matches[i].winner) resets++; t.matches.splice(i, 1); } return resets; }
+  let m = t.matches[i];
+  if (!m) { m = blank('pl', 'pl', 0); t.matches.push(m); }
+  if (m.p1 !== pair[0] || m.p2 !== pair[1]) { if (clear(m)) resets++; m.p1 = pair[0]; m.p2 = pair[1]; }
   return resets;
 }
 
@@ -291,6 +348,8 @@ export function computePlacements(t) {
     t.groups.forEach(g => groupTable(g).forEach((row, r) => { if (r >= t.advance) pl[row.id] = size + (r - t.advance) * G + 1; }));
   }
   if (t.format === 'll' && t.koPlayers) for (const p of t.players) if (!t.koPlayers.includes(p)) pl[p] = size + 1;
+  const last = t.matches.find(m => m.round === 'pl');
+  if (last?.winner) { const n = t.players.length; pl[last.winner] = n - 1; pl[loser(last)] = n; }
   return pl;
 }
 
@@ -306,8 +365,9 @@ export function finalize(t) {
     else { t.status = 'running'; t.winner = null; t.finishedAt = null; }
     return;
   }
-  const f = t.rounds ? getMatch(t, t.rounds - 1, 0) : null, p3 = t.matches.find(m => m.round === 'p3');
-  const done = !!f?.winner && (!p3 || p3.na || !!p3.winner);
+  const f = t.rounds ? getMatch(t, t.rounds - 1, 0) : null, p3 = t.matches.find(m => m.round === 'p3'), pl = t.matches.find(m => m.round === 'pl');
+  const lastOpen = t.wantLast && (pl ? !pl.winner : !!plan(t.players.length, t.format, { groups: t.groups?.length, advance: t.advance, lastPlace: true }).last);
+  const done = !!f?.winner && (!p3 || p3.na || !!p3.winner) && !lastOpen;
   t.placements = computePlacements(t);
   if (done) { t.status = 'finished'; t.winner = f.winner; if (!t.finishedAt) t.finishedAt = Date.now(); }
   else { t.status = 'running'; t.winner = null; t.finishedAt = null; }
