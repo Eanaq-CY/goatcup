@@ -543,7 +543,7 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
   -webkit-mask-image: linear-gradient(#000 55%, transparent 75%); mask-image: linear-gradient(#000 55%, transparent 75%); }
 .fut-inform .fut-name { color: #f7d980; }
 
-/* Ehrenkarte – manuell, für Spieler die nicht mehr mitspielen.
+/* Karte „Ausgetreten“ (intern: honor) – manuell, für Spieler die nicht mehr mitspielen.
    Gestaltet wie ein Stirnband-Schild: gebürstete Stahlplatte mit Nieten auf dunklem Stoffband,
    eingraviertes Goatcup-Wappen und ein tiefer Kratzer quer darüber („abtrünnig / ausgeschieden“). */
 .fut-honor { --tx: #1d232c; --ln: #2c333d; --ovr: #1a2029; --num: #1a2029; --glow: rgba(190, 205, 225, .75); --holo: .35; --sd: 2.2s;

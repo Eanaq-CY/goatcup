@@ -84,9 +84,9 @@ Jeder Spieler hat genau eine Karte – die seltenste, die er gerade verdient. We
 | 7 | 🎂 Geburtstag | hat heute Geburtstag | beliebig |
 | 8 | 🔥 On Fire | 3+ Siege in Folge | beliebig |
 | 9 | 🥇 Gold | alle anderen | – |
-| – | 🎖️ Ehrenkarte | nur manuell: für Spieler, die nicht mehr mitspielen können | beliebig |
+| – | 🎖️ Ausgetreten | nur manuell: für Spieler, die nicht mehr mitspielen können | beliebig |
 
-**Ehrenkarte vergeben:** Spieler → „+ Spieler“ anlegen → Profil öffnen → „Bearbeiten“ (Foto) → „📊 Statistik & Karte“: Turniersiege usw. eintragen und als Karte „🎖️ Ehrenkarte“ wählen. Ehrenspieler tauchen beim Start eines neuen Turniers nicht in der Spielerauswahl auf (beim Nachtragen schon).
+**Karte „Ausgetreten“ vergeben:** Spieler → „+ Spieler“ anlegen → Profil öffnen → „Bearbeiten“ (Foto) → „📊 Statistik & Karte“: Turniersiege usw. eintragen und als Karte „🎖️ Ausgetreten“ wählen. Ausgetretene Spieler tauchen beim Start eines neuen Turniers nicht in der Spielerauswahl auf (beim Nachtragen schon).
 
 ## Elo & Ruhmeshalle
 Die Zahl oben links auf der Karte ist die **Elo**. Sie sammelt sich dauerhaft an und fällt nie:
