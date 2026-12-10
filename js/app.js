@@ -595,6 +595,7 @@ function pageHome() {
   }
   const tick = lcTickerData();
   if (tick.length) h += lcTickerHTML();
+  if (!running) { const ffh = ffHTML(null); if (ffh) h += `<section class="sec ff-home">${ffh}</section>`; }   // Final Four auch ohne Turnier
   if (!cur) {
     h += empty('<div class="big">🏟️</div>Noch kein Turnier gestartet.', isAdmin() ? '<a class="btn" href="#/neu">+ Turnier starten</a>' : '');
   } else {
@@ -617,8 +618,8 @@ function pageHome() {
   if (isAdmin() && cur) h += `<a class="btn block big-btn new-btn" href="#/neu">＋ Neues Turnier</a>`;
   return { html: h, mount() {
     if (tick.length) startTicker(tick);
+    ['fav-cfg', 'fav-cfg2'].forEach(id => document.getElementById(id)?.addEventListener('click', () => openFavEditor(running || null)));
     if (!running) return;
-    ['fav-cfg', 'fav-cfg2'].forEach(id => document.getElementById(id)?.addEventListener('click', () => openFavEditor(running)));
     app.querySelectorAll('[data-betm]').forEach(b => b.onclick = () => openBet(running, b.dataset.betm));
     app.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => openWinBet(running, b.dataset.fav));
   } };
@@ -713,10 +714,14 @@ function favorites(t, excl = null) {
   return alive.map(id => ({ id, odds: toOdds((pool.st[id] + WIN_SEED * w[id] / wsum) / sum, 50), stake: pool.st[id] }))
     .sort((a, b) => a.odds - b.odds || dname(S.users[a.id]).localeCompare(dname(S.users[b.id])));
 }
-// Final Four: die 4 Spieler mit den meisten Votes (trägt der Admin im ⚙️-Menü ein)
-function finalFour(t) {
-  const v = t.fav?.votes || {};
-  return (t.players || []).filter(id => S.users[id] && +v[id] > 0)
+// Final Four: die 4 Spieler mit den meisten Votes (trägt der Admin im ⚙️-Menü ein).
+// Die Votes liegen turnierunabhängig in S.ff (Sonder-Dokument „_ff“); ältere Turniere hatten sie noch in t.fav.
+const ffSrc = t => S.ff || t?.fav || [...S.tournaments].filter(x => x.fav).sort((a, b) => b.createdAt - a.createdAt)[0]?.fav || {};
+const ffVisible = t => ffSrc(t).show !== false;
+const activeIds = () => Object.values(S.users).filter(u => !u.deleted).map(u => u.id);
+function finalFour(t, votes = ffSrc(t).votes) {
+  const v = votes || {};
+  return (t ? t.players || [] : activeIds()).filter(id => S.users[id] && !S.users[id].deleted && +v[id] > 0)
     .sort((a, b) => v[b] - v[a] || strength(b) - strength(a)).slice(0, 4).map(id => ({ id, votes: +v[id] }));
 }
 function favCard(t, id, odds, extra = '', cls = '') {
@@ -734,15 +739,16 @@ function cupHTML(t) {
     ${mb && S.users[mb.pick] ? `<div class="fav-mine">🎲 Dein Siegertipp: <b>${esc(dname(S.users[mb.pick]))}</b> · ${mb.stake} ${COIN} zu ${fmtOdds(mb.odds)}</div>` : ''}</div>`;
 }
 // „Final Four Prediction“ – die 4 mit den meisten Votes als echte Spielerkarten
-function ffHTML(t) {
+function ffHTML(t) {   // t = laufendes Turnier (mit Wetten) oder null (nur Votes, außerhalb eines Turniers)
   const ff = finalFour(t), cfg = isAdmin() ? '<button class="fav-cfg" id="fav-cfg" aria-label="Final Four einstellen">⚙️</button>' : '';
-  if (t.fav?.show === false) return isAdmin() ? '<div class="fav-off">⭐ Final Four Prediction ausgeblendet · <button class="link-btn2" id="fav-cfg2">einstellen</button></div>' : '';
+  if (!ffVisible(t)) return isAdmin() ? '<div class="fav-off">⭐ Final Four Prediction ausgeblendet · <button class="link-btn2" id="fav-cfg2">einstellen</button></div>' : '';
   if (!ff.length) return isAdmin() ? '<div class="fav-off">⭐ Final Four Prediction: noch keine Votes · <button class="link-btn2" id="fav-cfg2">Votes eintragen</button></div>' : '';
-  const odds = Object.fromEntries(favorites(t).map(x => [x.id, x.odds])), mine = myBet(t, WIN)?.pick;
-  return `<div class="ffp"><div class="fav-h"><b>⭐ Final Four Prediction</b><small>nach Votes</small>${cfg}</div>
-    <div class="ffp-grid">${ff.map((x, i) => { const q = odds[x.id], out = q == null; return `<button class="ffp-it${out ? ' out' : ''}${mine === x.id ? ' on' : ''}" ${out ? 'disabled' : `data-fav="${x.id}"`}>
+  const odds = t ? Object.fromEntries(favorites(t).map(x => [x.id, x.odds])) : {}, mine = t ? myBet(t, WIN)?.pick : null;
+  return `<div class="ffp${t ? '' : ' solo'}"><div class="fav-h"><b>⭐ Final Four Prediction</b><small>nach Votes</small>${cfg}</div>
+    <div class="ffp-grid">${ff.map((x, i) => { const q = odds[x.id], out = t && q == null, tag = t && !out ? 'button' : 'div';
+      return `<${tag} class="ffp-it${out ? ' out' : ''}${mine === x.id ? ' on' : ''}${t ? '' : ' static'}" ${t && !out ? `data-fav="${x.id}"` : ''}>
       <span class="ffp-rank">${i + 1}</span>${playerCard(S.users[x.id], { link: false })}
-      <span class="ffp-foot"><span>🗳️ ${x.votes}</span><b>${out ? 'raus' : fmtOdds(q)}</b></span>${mine === x.id ? '<span class="ffp-tip">🎲 Dein Tipp</span>' : ''}</button>`; }).join('')}</div></div>`;
+      <span class="ffp-foot"><span>🗳️ ${x.votes}</span>${t ? `<b>${out ? 'raus' : fmtOdds(q)}</b>` : ''}</span>${mine === x.id ? '<span class="ffp-tip">🎲 Dein Tipp</span>' : ''}</${tag}>`; }).join('')}</div></div>`;
 }
 // Dezenter Wettbüro-Hinweis: Guthaben, letzte Ergebnisse, beste Tipper – alles in einer schmalen Leiste
 function betsHTML(t) {
@@ -811,7 +817,7 @@ function openWinBet(t, pick) {
   const q = fx.odds, u = S.users[pick], pool = winPool(t);
   const why = !me ? 'Zum Wetten bitte <a href="#/profil">anmelden</a>.' : t.status !== 'running' ? 'Das Turnier ist vorbei.' : avail < 1 ? 'Kein Guthaben mehr – warte auf die Ergebnisse deiner offenen Tipps.' : '';
   showModal(`<div class="m-head"><small>🎲 Wettbüro · ${esc(t.name)}</small><h2>🏆 Turniersieger</h2></div>
-    <div class="wb-win"><div class="wb-card">${playerCard(u)}</div><div class="wb-q"><small>Quote</small><b>${fmtOdds(q)}</b>${t.fav?.votes?.[pick] ? `<em>🗳️ ${t.fav.votes[pick]} Votes</em>` : ''}</div></div>
+    <div class="wb-win"><div class="wb-card">${playerCard(u)}</div><div class="wb-q"><small>Quote</small><b>${fmtOdds(q)}</b>${ffSrc(t).votes?.[pick] ? `<em>🗳️ ${ffSrc(t).votes[pick]} Votes</em>` : ''}</div></div>
     <div class="wb-pool"><small>${pool.n ? `Im Sieger-Pott: <b>${pool.total} ${COIN}</b> aus ${pool.n} ${pool.n === 1 ? 'Tipp' : 'Tipps'} · auf ${esc(dname(u))}: ${fx.stake} ${COIN}` : 'Noch keine Siegertipps – die Quoten starten nach Elo und bewegen sich mit jedem Einsatz.'}</small></div>
     ${why ? `<p class="wb-why">${why}</p>` : `
     ${old && old.pick !== pick ? `<p class="wb-why">Ersetzt deinen Siegertipp auf ${esc(dname(S.users[old.pick]))} (${old.stake} ${COIN}).</p>` : ''}
@@ -837,24 +843,23 @@ function openWinBet(t, pick) {
   });
 }
 function openFavEditor(t) {
-  const v = t.fav?.votes || {}, ps = (t.players || []).filter(id => S.users[id]).sort((a, b) => (+v[b] || 0) - (+v[a] || 0) || dname(S.users[a]).localeCompare(dname(S.users[b])));
+  const v = ffSrc(t).votes || {}, ps = activeIds().sort((a, b) => (+v[b] || 0) - (+v[a] || 0) || dname(S.users[a]).localeCompare(dname(S.users[b])));
   showModal(`<h2>⭐ Final Four Prediction</h2>
-    <label class="switch"><input type="checkbox" id="fv-show"${t.fav?.show === false ? '' : ' checked'}><span></span>Final Four auf der Startseite zeigen</label>
-    <p class="hint">Trag bei jedem Spieler ein, wie viele Votes er bekommen hat. Die 4 mit den meisten Votes bilden die Final Four (bei Gleichstand entscheidet die Elo). Die Wettquoten ergeben sich weiter aus den Einsätzen. Ohne laufendes Turnier ist nichts davon sichtbar.</p>
+    <label class="switch"><input type="checkbox" id="fv-show"${ffVisible(t) ? ' checked' : ''}><span></span>Final Four auf der Startseite zeigen</label>
+    <p class="hint">Trag bei jedem Spieler ein, wie viele Votes er bekommen hat. Die 4 mit den meisten Votes bilden die Final Four (bei Gleichstand entscheidet die Elo). Die Votes gelten immer – mit und ohne Turnier. Läuft ein Turnier, kann man auf die Final Four wetten (nur wer mitspielt); die Quoten ergeben sich aus den Einsätzen.</p>
     <div class="fv-list">${ps.map(id => `<label class="fv-row">${avatar(S.users[id], 'sm')}<span>${esc(dname(S.users[id]))}</span>
       <span class="fv-step"><button type="button" class="chip" data-d="-1" data-for="${id}">−</button><input type="number" min="0" inputmode="numeric" data-fv="${id}" placeholder="0" value="${+v[id] || ''}"><button type="button" class="chip" data-d="1" data-for="${id}">+</button></span></label>`).join('')}</div>
     <div class="fv-prev" id="fv-prev"></div>
     <div class="btn-row"><button class="btn" id="fv-save">Speichern</button><button class="btn ghost" id="fv-reset">↺ Votes leeren</button></div>`, root => {
     const ins = [...root.querySelectorAll('[data-fv]')], prev = root.querySelector('#fv-prev');
     const read = () => Object.fromEntries(ins.map(i => [i.dataset.fv, Math.max(0, parseInt(i.value, 10) || 0)]).filter(([, n]) => n > 0));
-    const upd = () => { const ff = finalFour({ ...t, fav: { votes: read() } }); prev.innerHTML = ff.length ? `Final Four: ${ff.map((x, i) => `<b>${i + 1}. ${esc(dname(S.users[x.id]))}</b> (${x.votes})`).join(' · ')}` : 'Noch keine Votes.'; };
+    const upd = () => { const ff = finalFour(null, read()); prev.innerHTML = ff.length ? `Final Four: ${ff.map((x, i) => `<b>${i + 1}. ${esc(dname(S.users[x.id]))}</b> (${x.votes})`).join(' · ')}` : 'Noch keine Votes.'; };
     ins.forEach(i => i.oninput = upd);
     root.querySelectorAll('[data-d]').forEach(b => b.onclick = e => { e.preventDefault(); const i = root.querySelector(`[data-fv="${b.dataset.for}"]`); i.value = Math.max(0, (parseInt(i.value, 10) || 0) + +b.dataset.d) || ''; upd(); });
     root.querySelector('#fv-reset').onclick = () => { ins.forEach(i => i.value = ''); upd(); };
     upd();
     root.querySelector('#fv-save').onclick = async () => {
-      const t2 = structuredClone(t); t2.fav = { show: root.querySelector('#fv-show').checked, votes: read() };
-      if (await run(() => db.saveTournament(t2), 'Final Four gespeichert')) closeModal();
+      if (await run(() => db.saveFF({ show: root.querySelector('#fv-show').checked, votes: read() }), 'Final Four gespeichert')) closeModal();
     };
   });
 }
@@ -1915,7 +1920,7 @@ document.addEventListener('click', e => {
 
 render();
 initDB(
-  data => { S.users = data.users; S.tournaments = data.tournaments; S.lecup = data.lecup || null; S.bets = data.bets || []; S.error = data.error || null; S.ready = true; render(false); },
+  data => { S.users = data.users; S.tournaments = data.tournaments; S.lecup = data.lecup || null; S.ff = data.ff || null; S.bets = data.bets || []; S.error = data.error || null; S.ready = true; render(false); },
   me => { S.me = me; S.authReady = true; render(false); }
 ).catch(e => { S.ready = true; S.error = 'Datenbank konnte nicht geladen werden: ' + errMsg(e); render(); });
 if (DEMO) window.__celebrate = (tid, before) => celebrate(S.tournaments.find(x => x.id === tid), before);   // nur Demo: Siegerehrung testen

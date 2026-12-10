@@ -1333,3 +1333,7 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 .plc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px 8px; }
 .plc-it.sm .plc-pos { font-size: 13px; min-width: 24px; height: 24px; }
 .plc-it.sm .plc-lbl { font-size: 11px; }
+/* Final Four auf der Startseite ohne laufendes Turnier */
+.ff-home { margin: 0 0 22px; }
+.ffp-it.static { cursor: default; }
+.ffp-it.static .fut { transform: none !important; }
