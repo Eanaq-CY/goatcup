@@ -543,32 +543,48 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
   -webkit-mask-image: linear-gradient(#000 55%, transparent 75%); mask-image: linear-gradient(#000 55%, transparent 75%); }
 .fut-inform .fut-name { color: #f7d980; }
 
-/* Ehrenkarte – manuell, für Spieler die nicht mehr mitspielen (royal-violett, Lorbeerkranz, Polarlicht) */
-.fut-honor { --tx: #fff; --ln: #e8d7ff; --ovr: #fff; --num: #fff; --glow: rgba(190, 120, 255, .85); --holo: .55; --sd: 2.2s;
-  --ray: rgba(230, 200, 255, .13); --spark: rgba(255, 240, 200, 1);
-  --ovrsh: 0 0 3.5cqw rgba(200, 140, 255, .9); --namesh: 0 0 3cqw rgba(200, 140, 255, .85);
-  --cup: linear-gradient(#fffbe8, #f3d677 50%, #b8862a);
-  --fr: conic-gradient(from var(--ang), #ffffff, #c9a6ff, #f3d677, #7b3fd1, #ffffff, #f3d677, #b78cff, #ffffff);
-  --tagbg: linear-gradient(90deg, #f3d677, #fff8dc, #f3d677); --tagc: #3a0f66;
-  --bgc: radial-gradient(ellipse at 60% 28%, #8a4fd8 0%, #5a22a3 30%, #2c0c5c 62%, #12032a 100%);
-  --deco: radial-gradient(circle at 14% 18%, #fff 0 .4%, transparent .6%), radial-gradient(circle at 86% 10%, #fff 0 .35%, transparent .55%),
-          radial-gradient(circle at 74% 50%, #fff 0 .3%, transparent .5%), radial-gradient(circle at 10% 56%, #fff 0 .35%, transparent .55%),
-          radial-gradient(circle at 92% 70%, #fff 0 .3%, transparent .5%), radial-gradient(circle at 36% 6%, #fff 0 .3%, transparent .5%),
-          repeating-radial-gradient(circle at 50% 120%, transparent 0 6%, rgba(243, 214, 119, .07) 6% 6.4%);
-  --pf: grayscale(1) contrast(1.1) brightness(1.08); }
-.fut-honor .fut-frame { animation: futring 7s linear infinite; padding: 3.2cqw; }
-.fut-honor .fut-aurora { inset: -20%; pointer-events: none; mix-blend-mode: screen; opacity: .55; filter: blur(4cqw);
-  background: linear-gradient(120deg, transparent 20%, rgba(120, 255, 220, .45) 35%, transparent 45%, rgba(255, 120, 220, .4) 60%, transparent 72%);
-  background-size: 220% 220%; animation: aurora 9s ease-in-out infinite alternate; }
-@keyframes aurora { from { background-position: 0% 30%; } to { background-position: 100% 70%; } }
-.fut-honor .fut-laurel { right: 0%; top: 4%; width: 72%; height: 50%; pointer-events: none; z-index: 1; filter: drop-shadow(0 0 1.5cqw rgba(255, 220, 140, .6)); }
-.fut-honor .fut-laurel svg { width: 100%; height: 100%; }
-.fut-honor .fut-photo { z-index: 2; filter: drop-shadow(0 0 3cqw rgba(220, 180, 255, .6)); }
-.fut-honor .fut-ovr { background: linear-gradient(180deg, #ffffff 35%, #e8d7ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.fut-honor .fut-name { color: #fff8dc; }
-.fut-honor .fut-stars { color: #f3d677; text-shadow: 0 0 1.5cqw rgba(243, 214, 119, .8); }
-.fut-honor .fut-tag { box-shadow: 0 0 3cqw rgba(243, 214, 119, .7); }
-.fut-honor .fut-in::after { background: linear-gradient(100deg, transparent, rgba(255, 240, 200, .6), transparent); }
+/* Ehrenkarte – manuell, für Spieler die nicht mehr mitspielen.
+   Gestaltet wie ein Stirnband-Schild: gebürstete Stahlplatte mit Nieten auf dunklem Stoffband,
+   eingraviertes Goatcup-Wappen und ein tiefer Kratzer quer darüber („abtrünnig / ausgeschieden“). */
+.fut-honor { --tx: #1d232c; --ln: #2c333d; --ovr: #1a2029; --num: #1a2029; --glow: rgba(190, 205, 225, .75); --holo: .35; --sd: 2.2s;
+  --ray: rgba(255, 255, 255, .0); --spark: rgba(255, 255, 255, 1);
+  --ovrsh: 0 .3cqw 0 rgba(255, 255, 255, .55); --namesh: 0 .25cqw 0 rgba(255, 255, 255, .5);
+  --cup: linear-gradient(#f4f6f8, #9aa3ad 55%, #4d555f);
+  --fr: repeating-linear-gradient(45deg, #1f2c47 0 .9cqw, #172238 .9cqw 1.8cqw), repeating-linear-gradient(-45deg, rgba(255, 255, 255, .05) 0 .9cqw, transparent .9cqw 1.8cqw), #1a2640;
+  --tagbg: linear-gradient(90deg, #1a2640, #2b3b5e, #1a2640); --tagc: #dfe6ef;
+  --bgc: radial-gradient(ellipse at 30% 18%, rgba(255, 255, 255, .55), transparent 45%),
+         repeating-linear-gradient(90deg, rgba(255, 255, 255, .07) 0 .25cqw, rgba(0, 0, 0, .03) .25cqw .6cqw),
+         linear-gradient(170deg, #eef1f4 0%, #c9cfd6 30%, #a7afb8 62%, #7d858f 100%);
+  --deco: radial-gradient(ellipse 18% 6% at 22% 70%, rgba(0, 0, 0, .1), transparent), radial-gradient(ellipse 22% 5% at 78% 84%, rgba(0, 0, 0, .09), transparent),
+          radial-gradient(ellipse 12% 4% at 64% 62%, rgba(255, 255, 255, .45), transparent), radial-gradient(ellipse 30% 8% at 40% 95%, rgba(60, 40, 20, .12), transparent);
+  --pf: grayscale(1) contrast(1.15) brightness(1.02); }
+.fut-honor .fut-frame { padding: 3.6cqw; box-shadow: inset 0 0 0 .4cqw rgba(0, 0, 0, .4); }
+.fut-honor .fut-in { box-shadow: inset 0 .6cqw 1.2cqw rgba(255, 255, 255, .5), inset 0 -1cqw 2cqw rgba(0, 0, 0, .35); }
+/* Nieten in den Ecken der Platte */
+.fut-honor .fut-rivets { inset: 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(circle at 9% 30%, #fafcff 0 .5cqw, #8c949e .9cqw, #3c434c 1.4cqw, transparent 1.6cqw),
+              radial-gradient(circle at 91% 30%, #fafcff 0 .5cqw, #8c949e .9cqw, #3c434c 1.4cqw, transparent 1.6cqw),
+              radial-gradient(circle at 9% 76%, #fafcff 0 .5cqw, #8c949e .9cqw, #3c434c 1.4cqw, transparent 1.6cqw),
+              radial-gradient(circle at 91% 76%, #fafcff 0 .5cqw, #8c949e .9cqw, #3c434c 1.4cqw, transparent 1.6cqw); }
+/* eingraviertes Wappen hinter dem Foto */
+.fut-honor .fut-emblem { left: 18%; right: 18%; top: 7%; height: 42%; display: grid; place-items: center; pointer-events: none; z-index: 1; opacity: .5; }
+.fut-honor .fut-emblem img { height: 100%; filter: grayscale(1) brightness(.35) drop-shadow(0 .35cqw 0 rgba(255, 255, 255, .85)) drop-shadow(0 -.25cqw 0 rgba(0, 0, 0, .45)); }
+.fut-honor .fut-photo { z-index: 2; filter: drop-shadow(0 .8cqw 1.2cqw rgba(0, 0, 0, .35)); }
+/* der Kratzer – über Foto und Wappen */
+.fut-honor .fut-scratch { left: -3%; right: -3%; top: 19%; height: 17%; z-index: 4; pointer-events: none; rotate: -7deg; filter: drop-shadow(0 .2cqw .3cqw rgba(0, 0, 0, .35)); }
+.fut-honor .fut-scratch svg { width: 100%; height: 100%; overflow: visible; }
+.fut-scratch .sg { fill: none; stroke: #eef2f6; stroke-width: 6; stroke-linejoin: bevel; opacity: .75; }
+.fut-scratch .sd { fill: none; stroke: #15191e; stroke-width: 3.4; stroke-linejoin: bevel; }
+.fut-scratch .sl { fill: none; stroke: #ffffff; stroke-width: 1.3; stroke-linejoin: bevel; opacity: .9; }
+.fut-scratch .sc { fill: none; stroke: #2a2f36; stroke-width: 1.1; stroke-linecap: round; opacity: .8; }
+.fut-honor .fut-ovr { background: linear-gradient(180deg, #2a313b 30%, #0e1217); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 .3cqw 0 rgba(255, 255, 255, .6)); text-shadow: none; }
+.fut-honor .fut-name { color: #141920; }
+.fut-honor .fut-stars { top: 86.5%; font-size: 7.5cqw; color: #2f363f; opacity: 1; letter-spacing: 1.6cqw; text-shadow: 0 .25cqw 0 rgba(255, 255, 255, .55); }
+.fut-honor .fut-stars s { text-decoration: none; position: relative; display: inline-block; padding: 0 .6cqw; }
+.fut-honor .fut-stars s::after { content: ''; position: absolute; left: -6%; right: -6%; top: 46%; height: .8cqw; border-radius: .5cqw; rotate: -9deg;
+  background: linear-gradient(180deg, #ffffff 0 25%, #1b1f25 25% 80%, rgba(255, 255, 255, .6) 80%); box-shadow: 0 .15cqw .3cqw rgba(0, 0, 0, .3); }
+.fut-honor .fut-tag { box-shadow: 0 .4cqw 1cqw rgba(0, 0, 0, .4); }
+.fut-honor .fut-in::after { background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .7), transparent); }
 
 /* Startseite: amtierender GOAT */
 .goat-spot { position: relative; padding: 4px 0 22px; margin-bottom: 8px; text-align: center; }
@@ -906,8 +922,8 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
   --ptint: linear-gradient(160deg, rgba(255, 220, 120, .7), rgba(40, 30, 10, .65)); --pblend: overlay; --prim: rgba(255, 210, 110, .15); }
 .fut-goat   { --pf: saturate(1.2) contrast(1.15) brightness(1.05);
   --ptint: linear-gradient(180deg, rgba(0, 210, 255, .42), rgba(0, 70, 255, .6)); --pblend: color; --prim: rgba(120, 230, 255, .3); }
-.fut-honor  { --pf: grayscale(1) contrast(1.15) brightness(1.08);
-  --ptint: linear-gradient(180deg, rgba(220, 190, 255, .5), rgba(110, 50, 200, .8)); --pblend: soft-light; --prim: rgba(230, 210, 255, .25); }
+.fut-honor  { --pf: grayscale(1) contrast(1.2) brightness(1.02);
+  --ptint: linear-gradient(180deg, rgba(230, 236, 244, .35), rgba(40, 50, 65, .6)); --pblend: soft-light; --prim: rgba(255, 255, 255, .2); }
 .fut-boot   { --pf: sepia(.3) saturate(1.1) contrast(1.2);
   --ptint: linear-gradient(180deg, rgba(255, 220, 120, .35), rgba(40, 30, 10, .55)); --pblend: overlay; }
 .fut-shame  { --pf: grayscale(.7) contrast(.95) brightness(.95);
