@@ -939,7 +939,7 @@ function lcEditor() {
   let h = `<div class="page-head"><h1>🎙️ Le Cup bearbeiten</h1></div>
     <div class="card">
       <label class="field"><span>Titel</span><input data-lc="title" value="${esc(D.title || '')}" maxlength="60" placeholder="z. B. Interview zum Goatcup #3"></label>
-      <label class="field"><span>Einleitung <small>(optional)</small></span><textarea data-lc="intro" rows="2" maxlength="400">${esc(D.intro || '')}</textarea></label>
+      <label class="field"><span>Einleitung <small>(optional)</small></span><textarea data-lc="intro" rows="2">${esc(D.intro || '')}</textarea></label>
       <label class="switch"><input type="checkbox" data-lc="showHome"${D.showHome !== false ? ' checked' : ''}><span></span>Auf der Startseite durchlaufen lassen</label>
     </div>`;
   h += D.questions.map((q, i) => {
@@ -949,9 +949,9 @@ function lcEditor() {
         <button class="icon-btn sm" data-act="up" ${i ? '' : 'disabled'} aria-label="Nach oben">↑</button>
         <button class="icon-btn sm" data-act="down" ${i < D.questions.length - 1 ? '' : 'disabled'} aria-label="Nach unten">↓</button>
         <button class="icon-btn sm danger" data-act="del" aria-label="Frage löschen">🗑</button></div>
-      <label class="field"><span>Frage</span><textarea data-q="${i}" rows="2" maxlength="200" placeholder="Was war dein bestes Tor?">${esc(q.q || '')}</textarea></label>
+      <label class="field"><span>Frage</span><textarea data-q="${i}" rows="2" placeholder="Was war dein bestes Tor?">${esc(q.q || '')}</textarea></label>
       <details class="lc-answers" data-id="${q.id}"${LC.open.has(q.id) ? ' open' : ''}><summary>Antworten der Spieler <b class="lc-cnt">${n}/${users.length}</b></summary>
-        ${users.map(u => `<label class="lc-ans-ed">${avatar(u, 'sm')}<span>${esc(dname(u))}</span><textarea data-a="${i}" data-u="${u.id}" rows="2" maxlength="400" placeholder="Antwort von ${esc(dname(u))} …">${esc(q.answers?.[u.id] || '')}</textarea></label>`).join('')}
+        ${users.map(u => `<label class="lc-ans-ed">${avatar(u, 'sm')}<span>${esc(dname(u))}</span><textarea data-a="${i}" data-u="${u.id}" rows="2" placeholder="Antwort von ${esc(dname(u))} …">${esc(q.answers?.[u.id] || '')}</textarea></label>`).join('')}
       </details></div>`;
   }).join('');
   h += `<button class="btn ghost block" id="lc-add">＋ Frage hinzufügen</button>
