@@ -570,19 +570,21 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .fut-honor .fut-emblem { left: 18%; right: 18%; top: 7%; height: 42%; display: grid; place-items: center; pointer-events: none; z-index: 1; opacity: .5; }
 .fut-honor .fut-emblem img { height: 100%; filter: grayscale(1) brightness(.35) drop-shadow(0 .35cqw 0 rgba(255, 255, 255, .85)) drop-shadow(0 -.25cqw 0 rgba(0, 0, 0, .45)); }
 .fut-honor .fut-photo { z-index: 2; filter: drop-shadow(0 .8cqw 1.2cqw rgba(0, 0, 0, .35)); }
-/* der Kratzer – über Foto und Wappen */
-.fut-honor .fut-scratch { left: -3%; right: -3%; top: 19%; height: 17%; z-index: 4; pointer-events: none; rotate: -7deg; filter: drop-shadow(0 .2cqw .3cqw rgba(0, 0, 0, .35)); }
+/* der Kratzer – über die ganze Karte (viewBox 100 × 140), über Foto und Wappen */
+.fut-honor .fut-scratch { inset: 0; z-index: 4; pointer-events: none; filter: drop-shadow(0 .2cqw .3cqw rgba(0, 0, 0, .35)); }
 .fut-honor .fut-scratch svg { width: 100%; height: 100%; overflow: visible; }
-.fut-scratch .sg { fill: none; stroke: #eef2f6; stroke-width: 6; stroke-linejoin: bevel; opacity: .75; }
-.fut-scratch .sd { fill: none; stroke: #15191e; stroke-width: 3.4; stroke-linejoin: bevel; }
-.fut-scratch .sl { fill: none; stroke: #ffffff; stroke-width: 1.3; stroke-linejoin: bevel; opacity: .9; }
-.fut-scratch .sc { fill: none; stroke: #2a2f36; stroke-width: 1.1; stroke-linecap: round; opacity: .8; }
+.fut-scratch .sg { fill: none; stroke: #eef2f6; stroke-width: 4.2; stroke-linejoin: bevel; opacity: .75; }
+.fut-scratch .sd { fill: none; stroke: #15191e; stroke-width: 2.3; stroke-linejoin: bevel; }
+.fut-scratch .sl { fill: none; stroke: #ffffff; stroke-width: .8; stroke-linejoin: bevel; opacity: .9; }
+.fut-scratch .sc { fill: none; stroke: #2a2f36; stroke-width: .7; stroke-linecap: round; opacity: .8; }
 .fut-honor .fut-ovr { background: linear-gradient(180deg, #2a313b 30%, #0e1217); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 .3cqw 0 rgba(255, 255, 255, .6)); text-shadow: none; }
 .fut-honor .fut-name { color: #141920; }
-.fut-honor .fut-stars { top: 86.5%; font-size: 7.5cqw; color: #2f363f; opacity: 1; letter-spacing: 1.6cqw; text-shadow: 0 .25cqw 0 rgba(255, 255, 255, .55); }
-.fut-honor .fut-stars s { text-decoration: none; position: relative; display: inline-block; padding: 0 .6cqw; }
-.fut-honor .fut-stars s::after { content: ''; position: absolute; left: -6%; right: -6%; top: 46%; height: .8cqw; border-radius: .5cqw; rotate: -9deg;
-  background: linear-gradient(180deg, #ffffff 0 25%, #1b1f25 25% 80%, rgba(255, 255, 255, .6) 80%); box-shadow: 0 .15cqw .3cqw rgba(0, 0, 0, .3); }
+.fut-honor .fut-stars { top: 85%; font-size: 9.5cqw; color: #262c34; opacity: 1; letter-spacing: 0; text-shadow: 0 .25cqw 0 rgba(255, 255, 255, .55); }
+.fut-honor .fut-stars .st { position: relative; display: inline-block; }
+.fut-honor .fut-stars .st i { font-style: normal; display: inline-block; margin: 0 .5cqw; }
+.fut-honor .fut-stars .st svg { position: absolute; left: -6%; top: 0; width: 112%; height: 100%; overflow: visible; pointer-events: none; }
+.fut-honor .fut-stars .st .sg { stroke-width: 1.7; opacity: .6; } .fut-honor .fut-stars .st .sd { stroke-width: 1.1; }
+.fut-honor .fut-stars .st .sl { stroke-width: .35; } .fut-honor .fut-stars .st .sc { stroke-width: .4; }
 .fut-honor .fut-tag { box-shadow: 0 .4cqw 1cqw rgba(0, 0, 0, .4); }
 .fut-honor .fut-in::after { background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .7), transparent); }
 
