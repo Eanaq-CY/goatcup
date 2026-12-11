@@ -879,8 +879,7 @@ const lcAnswers = q => lcUsers().filter(u => (q.answers?.[u.id] || '').trim()).m
 const lcGoatId = () => S.lecup?.goatId || championId();
 const lcGoatAns = q => { const id = lcGoatId(), u = S.users[id], a = (q.answers?.[id] || '').trim(); return u && !u.deleted && a ? { u, a } : null; };
 const lcRest = q => lcAnswers(q).filter(x => x.u.id !== lcGoatId());
-const lcGoatHTML = (g, tag = 'a') => `<${tag} class="lc-goat"${tag === 'a' ? ` href="#/spieler/${g.u.id}"` : ''}>
-  <div class="lc-goat-h">${avatar(g.u, 'sm')}<b>${esc(dname(g.u))}</b><span>🐐 GOAT</span></div><p>${esc(g.a)}</p></${tag}>`;
+const lcGoatHTML = g => `<a class="rank-row lc-row lc-goat" href="#/spieler/${g.u.id}">${avatar(g.u, 'sm')}<span class="lc-who">${esc(dname(g.u))}<em>🐐 GOAT</em></span><span class="lc-txt">${esc(g.a)}</span></a>`;
 
 // --- Startseite: Frage bleibt stehen, Antworten wischen einzeln durch, dann nächste Frage
 function lcTickerData() {
