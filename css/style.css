@@ -1010,12 +1010,29 @@ html, body { overflow-x: clip; }
   background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .18) 48%, transparent 60%); background-size: 250% 100%; animation: lcgoatshine 5s ease-in-out infinite; }
 @keyframes lcgoatshine { 0%, 55% { background-position: 130% 0; } 100% { background-position: -130% 0; } }
 .lc-goat .lc-who { color: #fff; }
-.lc-goat .lc-who em { display: block; width: fit-content; margin-top: 3px; padding: 0 6px; border-radius: 99px; font: 800 10.5px/1.6 'Saira Condensed', sans-serif; font-style: normal; letter-spacing: .1em;
-  background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .35); }
+/* GOAT-Oval: rotierender Leuchtrand, pulsierender Glow, durchlaufender Glanz in der Schrift */
+@property --gpa { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+.goat-pill { position: relative; display: block; width: fit-content; margin-top: 4px; padding: 1.5px; border-radius: 99px; font-style: normal; isolation: isolate;
+  background: conic-gradient(from var(--gpa), #fff, #00e5ff, #0047ff, #ffd54a, #fff, #7af0ff, #0047ff, #fff);
+  animation: gpspin 2.2s linear infinite, gppulse 1.6s ease-in-out infinite; }
+.goat-pill::before { content: ''; position: absolute; inset: -4px; z-index: -1; border-radius: inherit; background: inherit; filter: blur(7px); opacity: .85; }
+.goat-pill b { position: relative; display: block; overflow: hidden; padding: 0 8px; border-radius: inherit; background: #041b47;
+  font: 900 11.5px/1.65 'Saira Condensed', sans-serif; letter-spacing: .16em; color: transparent;
+  background-image: linear-gradient(100deg, #9fdcff 0%, #ffffff 30%, #ffd54a 42%, #ffffff 52%, #59c8ff 70%, #9fdcff 100%);
+  background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; animation: gptext 1.8s linear infinite;
+  text-shadow: 0 0 6px rgba(120, 200, 255, .55); }
+.goat-pill b::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: #041b47; }
+.goat-pill b::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .75), transparent); animation: gpsweep 2.4s ease-in-out infinite; }
+@keyframes gpspin { to { --gpa: 360deg; } }
+@keyframes gppulse { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 3px rgba(0, 200, 255, .6)); } 50% { transform: scale(1.08); filter: drop-shadow(0 0 10px rgba(0, 220, 255, 1)); } }
+@keyframes gptext { to { background-position: -220% 0; } }
+@keyframes gpsweep { 0%, 35% { left: -60%; } 100% { left: 130%; } }
+@media (prefers-reduced-motion: reduce) { .goat-pill, .goat-pill b, .goat-pill b::after { animation: none; } }
+.lc-ans.goat .goat-pill { display: inline-block; margin: 0 0 0 7px; vertical-align: 1px; }
 .lc-goat .lc-txt { position: relative; color: #eaf4ff; }
-@media (max-width: 420px) { .lc-goat .lc-who em { display: inline-block; margin: 0 0 0 6px; vertical-align: 1px; } }
+@media (max-width: 420px) { .lc-goat .goat-pill { display: inline-block; margin: 0 0 0 8px; vertical-align: 1px; } }
 .lc-ans.goat b { color: #7cc4ff; }
-.lc-ans.goat em { font-style: normal; margin-left: 6px; padding: 0 6px; border-radius: 99px; font-size: 10.5px; background: rgba(60, 160, 255, .2); color: #bfe2ff; }
 @media (prefers-reduced-motion: reduce) { .lc-goat::before { animation: none; } }
 .lc-row { align-items: flex-start; color: inherit; }
 .lc-row .av { flex: none; }

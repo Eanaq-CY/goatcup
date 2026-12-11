@@ -879,7 +879,7 @@ const lcAnswers = q => lcUsers().filter(u => (q.answers?.[u.id] || '').trim()).m
 const lcGoatId = () => S.lecup?.goatId || championId();
 const lcGoatAns = q => { const id = lcGoatId(), u = S.users[id], a = (q.answers?.[id] || '').trim(); return u && !u.deleted && a ? { u, a } : null; };
 const lcRest = q => lcAnswers(q).filter(x => x.u.id !== lcGoatId());
-const lcGoatHTML = g => `<a class="rank-row lc-row lc-goat" href="#/spieler/${g.u.id}">${avatar(g.u, 'sm')}<span class="lc-who">${esc(dname(g.u))}<em>🐐 GOAT</em></span><span class="lc-txt">${esc(g.a)}</span></a>`;
+const lcGoatHTML = g => `<a class="rank-row lc-row lc-goat" href="#/spieler/${g.u.id}">${avatar(g.u, 'sm')}<span class="lc-who">${esc(dname(g.u))}<em class="goat-pill"><b>GOAT</b></em></span><span class="lc-txt">${esc(g.a)}</span></a>`;
 
 // --- Startseite: Frage bleibt stehen, Antworten wischen einzeln durch, dann nächste Frage
 function lcTickerData() {
@@ -914,7 +914,7 @@ function startTicker(data) {
     ai++;
     if (ai >= data[qi].list.length) { qi = (qi + 1) % data.length; ai = 0; showQ(); }
     const { u, a, goat } = data[qi].list[ai];
-    swap(aBox, goat ? 'lc-ans goat' : 'lc-ans', `${avatar(u, 'sm')}<div><b>${esc(dname(u))}${goat ? '<em>🐐 GOAT</em>' : ''}</b><p>${esc(a)}</p></div>`);
+    swap(aBox, goat ? 'lc-ans goat' : 'lc-ans', `${avatar(u, 'sm')}<div><b>${esc(dname(u))}${goat ? '<em class="goat-pill"><b>GOAT</b></em>' : ''}</b><p>${esc(a)}</p></div>`);
     lcTimer = setTimeout(step, Math.min(9000, Math.max(3200, 2200 + a.length * 45)));
   };
   showQ(); step();
