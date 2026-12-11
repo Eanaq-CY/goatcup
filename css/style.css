@@ -530,7 +530,7 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 .fut-goat .fut-frame { animation: futring 3.5s linear infinite; }
 .fut-goat .fut-ovr { background: linear-gradient(180deg, #ffffff 30%, #8fd0ff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 2cqw rgba(70, 170, 255, .9)); }
 .fut-goat .fut-in::after { background: linear-gradient(100deg, transparent, rgba(190, 235, 255, .7), transparent); }
-.fut-goat .fut-crown .fut-logo { filter: brightness(0) invert(1) drop-shadow(0 0 .35cqw #031338) drop-shadow(0 0 .35cqw #031338) drop-shadow(0 .4cqw .8cqw rgba(3, 19, 56, .8)) drop-shadow(0 0 3cqw rgba(80, 190, 255, .85)); }
+.fut-goat .fut-crown .fut-logo { position: relative; z-index: 1; filter: brightness(0) invert(1) drop-shadow(0 0 1.2cqw rgba(120, 200, 255, .8)); }
 
 /* Inform – 3. Platz im letzten Goatcup (schwarz/gold) */
 .fut-inform { --tx: #f5d77e; --ln: #d4a83c; --ovr: #f7d980; --num: #f7d980; --glow: rgba(240, 190, 70, .6); --holo: .35; --sd: 1.8s;
@@ -907,7 +907,12 @@ h1, h2, .tcard-top, .pcard b, .champ-banner b { text-transform: none; }
 @keyframes namefx { to { background-position: -200% 0; } }
 .fut-goat .fut-stars { top: 87.5%; font: 800 3.9cqw/1 'Saira Condensed', sans-serif; letter-spacing: .14em; color: #fff; opacity: 1;
   text-shadow: 0 0 1.5cqw #00e5ff, 0 0 3cqw #0047ff; animation: ovrflash 2.2s ease-in-out infinite; }
-.fut-goat .fut-crown { width: 19cqw; top: .4%; z-index: 5; }
+/* GOAT-Karte: Logo fest in einer kleinen Plakette, die an der Oberkante hängt und unten spitz zuläuft */
+.fut-goat .fut-crown { width: 13cqw; top: 0; z-index: 5; padding: 1.6cqw 2.1cqw 4.6cqw; animation: none; transform: translateX(-50%);
+  clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%);
+  background: linear-gradient(180deg, #e8f7ff 0%, #6fd0ff 45%, #1f6bff 100%); filter: drop-shadow(0 .5cqw .8cqw rgba(3, 19, 56, .55)); }
+.fut-goat .fut-crown::before { content: ''; position: absolute; inset: 0 .55cqw .8cqw; clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%);
+  background: linear-gradient(180deg, #0b3fb3 0%, #062a7a 60%, #031a52 100%); }
 
 /* ================= Profilbild passend zur Karte: Farblook (--pf), Tönung (--ptint) und weicher Übergang nach unten */
 .fut-photo {
