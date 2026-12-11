@@ -47,7 +47,9 @@ const lastCup = () => S.tournaments.filter(t => isCup(t) && t.status === 'finish
 const placedLast = p => { const t = lastCup(); return t ? Object.keys(t.placements || {}).filter(id => t.placements[id] === p) : []; };
 
 // GOAT-Kennzeichen: das Goatcup-Logo (statt Krone) – an Profilbildern und auf der GOAT-Karte
-const CROWN = `<img class="crown" src="img/logo.svg" alt="GOAT" title="Amtierender GOAT">`;
+// Profilbild: Plakette unten rechts (Mitternachtsblau, Logo in Gold) – Karte: Logo groß in Weiß
+const CROWN = `<span class="goat-mark" title="Amtierender GOAT" aria-label="GOAT"><i></i></span>`;
+const CARD_LOGO = `<img class="fut-logo" src="img/logo.svg" alt="GOAT">`;
 const TROPHY = `<svg viewBox="0 0 24 24" class="trophy"><path d="M7 3h10v3h3v2a4 4 0 0 1-4 4h-.4A5 5 0 0 1 13 14.9V17h3v3H8v-3h3v-2.1A5 5 0 0 1 8.4 12H8a4 4 0 0 1-4-4V6h3zm0 5V8H6a2 2 0 0 0 1 1.7zm10 0v1.7A2 2 0 0 0 18 8z" fill="url(#gold)"/></svg>`;
 
 function avatar(u, size = 'md') {
@@ -269,7 +271,7 @@ function playerCard(u, { link = true, big = false, tier: forceTier = null } = {}
   return `<${tag} class="fut fut-${tier}${big ? ' fut-big' : ''}"${link ? ` href="#/spieler/${u.id}"` : ''} data-uid="${u.id}" title="${esc(nm)} – ${T.name}${badges.length ? ' + ' + badges.map(b => CARD_TYPES[b].name).join(', ') : ''}">
     <div class="fut-frame"><div class="fut-in">
       <div class="fut-bg"></div><div class="fut-rays"></div>${WATERMARK[tier] ? `<div class="fut-wm">${WATERMARK[tier]}</div>` : ''}${tier === 'fire' ? '<div class="fut-flames"></div>' : ''}${['gold', 'shame', 'honor'].includes(tier) ? '' : '<div class="fut-sparks"></div>'}${tier === 'inform' ? '<div class="fut-shards"></div>' : ''}${tier === 'goat' ? `<div class="fut-plasma"></div><div class="fut-beams"></div><div class="fut-bolts">${BOLTS}</div>` : ''}${tier === 'honor' ? `<div class="fut-rivets"></div><div class="fut-emblem"><img src="img/logo.svg" alt=""></div><div class="fut-scratch">${SCRATCH}</div>` : ''}
-      ${tier === 'goat' ? `<div class="fut-crown">${CROWN}</div>` : tagTxt ? `<div class="fut-tag">${tagTxt}</div>` : ''}
+      ${tier === 'goat' ? `<div class="fut-crown">${CARD_LOGO}</div>` : tagTxt ? `<div class="fut-tag">${tagTxt}</div>` : ''}
       <div class="fut-photo">${photo}</div>
       <div class="fut-l"><b class="fut-ovr${ovr >= 100 ? ' x3' : ''}"${capped ? ' title="Maximum ohne Cup-Sieg erreicht"' : ''}>${ovr}${capped ? '<i class="fut-lock">🔒</i>' : ''}</b><span class="fut-pos">${pos}</span><i class="fut-sep"></i>
         <span class="fut-tr${s.titles ? '' : ' none'}" title="${s.titles} Turniersiege"><i class="fut-cup"></i><small>${s.titles}</small></span></div>
