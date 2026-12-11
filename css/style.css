@@ -1012,23 +1012,16 @@ html, body { overflow-x: clip; }
 .lc-goat .lc-who { color: #fff; }
 /* GOAT-Oval: rotierender Leuchtrand, pulsierender Glow, durchlaufender Glanz in der Schrift */
 @property --gpa { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
-.goat-pill { position: relative; display: block; width: fit-content; margin-top: 4px; padding: 1.5px; border-radius: 99px; font-style: normal; isolation: isolate;
-  background: conic-gradient(from var(--gpa), #fff, #00e5ff, #0047ff, #ffd54a, #fff, #7af0ff, #0047ff, #fff);
-  animation: gpspin 2.2s linear infinite, gppulse 1.6s ease-in-out infinite; }
-.goat-pill::before { content: ''; position: absolute; inset: -4px; z-index: -1; border-radius: inherit; background: inherit; filter: blur(7px); opacity: .85; }
-.goat-pill b { position: relative; display: block; overflow: hidden; padding: 0 8px; border-radius: inherit; background: #041b47;
-  font: 900 11.5px/1.65 'Saira Condensed', sans-serif; letter-spacing: .16em; color: transparent;
-  background-image: linear-gradient(100deg, #9fdcff 0%, #ffffff 30%, #ffd54a 42%, #ffffff 52%, #59c8ff 70%, #9fdcff 100%);
-  background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; animation: gptext 1.8s linear infinite;
-  text-shadow: 0 0 6px rgba(120, 200, 255, .55); }
-.goat-pill b::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: #041b47; }
-.goat-pill b::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .75), transparent); animation: gpsweep 2.4s ease-in-out infinite; }
+.goat-pill { display: block; width: fit-content; margin-top: 4px; padding: 0 9px; border: 1.5px solid transparent; border-radius: 99px; font-style: normal;
+  background: linear-gradient(#05204f, #0a3a8a) padding-box, conic-gradient(from var(--gpa), #ffffff, #00e5ff, #1f6bff, #ffd54a, #ffffff, #00e5ff, #1f6bff, #ffffff) border-box;
+  animation: gpspin 2.4s linear infinite, gpglow 1.8s ease-in-out infinite; }
+.goat-pill b { display: block; font: 900 11.5px/1.7 'Saira Condensed', sans-serif; letter-spacing: .18em; margin-right: -.18em; color: transparent;
+  background: linear-gradient(100deg, #8fd6ff 0%, #ffffff 35%, #ffe27a 45%, #ffffff 55%, #8fd6ff 100%); background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; animation: gptext 2.2s linear infinite; }
 @keyframes gpspin { to { --gpa: 360deg; } }
-@keyframes gppulse { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 3px rgba(0, 200, 255, .6)); } 50% { transform: scale(1.08); filter: drop-shadow(0 0 10px rgba(0, 220, 255, 1)); } }
+@keyframes gpglow { 0%, 100% { box-shadow: 0 0 3px rgba(0, 200, 255, .35); } 50% { box-shadow: 0 0 10px rgba(0, 220, 255, .85), 0 0 2px rgba(255, 255, 255, .6); } }
 @keyframes gptext { to { background-position: -220% 0; } }
-@keyframes gpsweep { 0%, 35% { left: -60%; } 100% { left: 130%; } }
-@media (prefers-reduced-motion: reduce) { .goat-pill, .goat-pill b, .goat-pill b::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .goat-pill, .goat-pill b { animation: none; } }
 .lc-ans.goat .goat-pill { display: inline-block; margin: 0 0 0 7px; vertical-align: 1px; }
 .lc-goat .lc-txt { position: relative; color: #eaf4ff; }
 @media (max-width: 420px) { .lc-goat .goat-pill { display: inline-block; margin: 0 0 0 8px; vertical-align: 1px; } }
