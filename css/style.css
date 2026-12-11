@@ -1016,9 +1016,6 @@ html, body { overflow-x: clip; }
 .lc-goat { position: relative; overflow: hidden; margin: 0 0 10px; border-radius: var(--r); color: #eaf4ff;
   background: linear-gradient(135deg, #062a66 0%, #0a4bbd 55%, #0b7fd8 100%); border: 1px solid #7cc4ff;
   box-shadow: 0 0 0 1px rgba(124, 196, 255, .25), 0 6px 22px rgba(30, 130, 255, .35); }
-.lc-goat::before { content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .18) 48%, transparent 60%); background-size: 250% 100%; animation: lcgoatshine 5s ease-in-out infinite; }
-@keyframes lcgoatshine { 0%, 55% { background-position: 130% 0; } 100% { background-position: -130% 0; } }
 .lc-goat .lc-who { color: #fff; }
 /* GOAT-Kennzeichnung: kreisender Goldring ums Profilbild + Eckband oben rechts (Mitternachtsblau & Champagner-Gold) */
 @property --gpa { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
@@ -1044,7 +1041,7 @@ html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) { .goat-ring::before, .goat-band b::after { animation: none; } }
 .lc-goat .lc-txt { position: relative; color: #eaf4ff; }
 .lc-ans.goat b { color: #7cc4ff; }
-@media (prefers-reduced-motion: reduce) { .lc-goat::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) {  }
 .lc-row { align-items: flex-start; color: inherit; }
 .lc-row .av { flex: none; }
 .lc-who { flex: none; width: 82px; font-weight: 700; font-size: 13.5px; padding-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
