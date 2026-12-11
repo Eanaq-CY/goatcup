@@ -875,12 +875,18 @@ function openFavEditor(t) {
 // ================================================================ Le Cup – Interview (Fragen & Antworten)
 const lcUsers = () => Object.values(S.users).filter(u => !u.deleted).sort((a, b) => dname(a).localeCompare(dname(b)));
 const lcAnswers = q => lcUsers().filter(u => (q.answers?.[u.id] || '').trim()).map(u => ({ u, a: q.answers[u.id].trim() }));
+// GOAT-Block: fest im Interview gespeichert (goatId) – bleibt, auch wenn später jemand anderes GOAT wird
+const lcGoatId = () => S.lecup?.goatId || championId();
+const lcGoatAns = q => { const id = lcGoatId(), u = S.users[id], a = (q.answers?.[id] || '').trim(); return u && !u.deleted && a ? { u, a } : null; };
+const lcRest = q => lcAnswers(q).filter(x => x.u.id !== lcGoatId());
+const lcGoatHTML = (g, tag = 'a') => `<${tag} class="lc-goat"${tag === 'a' ? ` href="#/spieler/${g.u.id}"` : ''}>
+  <div class="lc-goat-h">${avatar(g.u, 'sm')}<b>${esc(dname(g.u))}</b><span>🐐 GOAT</span></div><p>${esc(g.a)}</p></${tag}>`;
 
 // --- Startseite: Frage bleibt stehen, Antworten wischen einzeln durch, dann nächste Frage
 function lcTickerData() {
   const L = S.lecup;
   if (!L || L.showHome === false) return [];
-  return (L.questions || []).filter(q => (q.q || '').trim()).map(q => ({ q: q.q.trim(), list: lcAnswers(q) })).filter(x => x.list.length);
+  return (L.questions || []).filter(q => (q.q || '').trim()).map(q => { const g = lcGoatAns(q); return { q: q.q.trim(), list: [...(g ? [{ ...g, goat: true }] : []), ...lcRest(q)] }; }).filter(x => x.list.length);
 }
 function lcTickerHTML() {
   return `<section class="lc-tick"><a class="lc-tick-in" href="#/lecup" aria-label="Le Cup – Interview öffnen">
@@ -908,8 +914,8 @@ function startTicker(data) {
     if (!alive()) return;
     ai++;
     if (ai >= data[qi].list.length) { qi = (qi + 1) % data.length; ai = 0; showQ(); }
-    const { u, a } = data[qi].list[ai];
-    swap(aBox, 'lc-ans', `${avatar(u, 'sm')}<div><b>${esc(dname(u))}</b><p>${esc(a)}</p></div>`);
+    const { u, a, goat } = data[qi].list[ai];
+    swap(aBox, goat ? 'lc-ans goat' : 'lc-ans', `${avatar(u, 'sm')}<div><b>${esc(dname(u))}${goat ? '<em>🐐 GOAT</em>' : ''}</b><p>${esc(a)}</p></div>`);
     lcTimer = setTimeout(step, Math.min(9000, Math.max(3200, 2200 + a.length * 45)));
   };
   showQ(); step();
@@ -930,9 +936,10 @@ function pageLeCup() {
     h += `<div class="lc-hero"><div class="lc-hero-k">Das Interview</div><h2>${esc(L.title || 'Le Cup')}</h2>${L.intro ? `<p>${esc(L.intro)}</p>` : ''}
       <small>${qs.length} ${qs.length === 1 ? 'Frage' : 'Fragen'} · ${new Set(qs.flatMap(q => lcAnswers(q).map(x => x.u.id))).size} Spieler${L.updatedAt ? ` · aktualisiert ${fmtDate(L.updatedAt)}` : ''}</small>
       ${reps.length ? `<div class="lc-by">🎙️ ${reps.map(u => `<a href="#/spieler/${u.id}">${avatar(u, 'xs')}${esc(dname(u))}</a>`).join('')}<span>${LC_ROLE}</span></div>` : ''}</div>`;
-    h += qs.map((q, i) => { const list = lcAnswers(q); return `<section class="lc-qcard"><h3><span class="lc-num">F${i + 1}</span>${esc(q.q)}</h3>
+    h += qs.map((q, i) => { const g = lcGoatAns(q), list = lcRest(q); return `<section class="lc-qcard"><h3><span class="lc-num">F${i + 1}</span>${esc(q.q)}</h3>
+      ${g ? lcGoatHTML(g) : ''}
       ${list.length ? `<div class="rank lc-rows">${list.map(({ u, a }) => `<a class="rank-row lc-row" href="#/spieler/${u.id}">${avatar(u, 'sm')}<span class="lc-who">${esc(dname(u))}</span><span class="lc-txt">${esc(a)}</span></a>`).join('')}</div>`
-        : '<p class="hint">Noch keine Antworten.</p>'}</section>`; }).join('');
+        : g ? '' : '<p class="hint">Noch keine Antworten.</p>'}</section>`; }).join('');
   }
   return { html: h, mount() {
     const go = () => { LC.edit = true; LC.draft = structuredClone(S.lecup || { title: '', intro: '', showHome: true, questions: [] }); delete LC.draft.kind;
@@ -940,6 +947,7 @@ function pageLeCup() {
       LC.open = new Set([LC.draft.questions[0].id]); render(); window.scrollTo(0, 0); };
     document.getElementById('lc-edit')?.addEventListener('click', go);
     document.getElementById('lc-edit2')?.addEventListener('click', go);
+    if (S.lecup && !S.lecup.goatId && championId() && canEditLeCup()) { const { kind, ...doc } = S.lecup; db.saveLeCup({ ...doc, goatId: championId() }).catch(() => {}); }
   } };
 }
 function lcEditor() {
@@ -949,6 +957,8 @@ function lcEditor() {
       <label class="field"><span>Titel</span><input data-lc="title" value="${esc(D.title || '')}" maxlength="60" placeholder="z. B. Interview zum Goatcup #3"></label>
       <label class="field"><span>Einleitung <small>(optional)</small></span><textarea data-lc="intro" rows="2">${esc(D.intro || '')}</textarea></label>
       <label class="switch"><input type="checkbox" data-lc="showHome"${D.showHome !== false ? ' checked' : ''}><span></span>Auf der Startseite durchlaufen lassen</label>
+      <label class="field"><span>🐐 GOAT-Block <small>(bleibt fest, auch wenn später jemand anderes GOAT wird)</small></span><select data-lc="goatId">
+        <option value="">– keiner –</option>${users.map(u => `<option value="${u.id}"${(D.goatId ?? championId()) === u.id ? ' selected' : ''}>${esc(dname(u))}</option>`).join('')}</select></label>
     </div>`;
   h += D.questions.map((q, i) => {
     const n = users.filter(u => (q.answers?.[u.id] || '').trim()).length;
@@ -982,7 +992,7 @@ function lcEditor() {
       setTimeout(() => app.querySelector(`.lc-ed[data-qi="${D.questions.length - 1}"] textarea`)?.focus(), 50); };
     document.getElementById('lc-cancel').onclick = () => { if (!confirm('Änderungen verwerfen?')) return; LC.edit = false; LC.draft = null; render(); };
     document.getElementById('lc-save').onclick = async () => {
-      const clean = { title: (D.title || '').trim(), intro: (D.intro || '').trim(), showHome: D.showHome !== false, updatedAt: Date.now(),
+      const clean = { title: (D.title || '').trim(), intro: (D.intro || '').trim(), showHome: D.showHome !== false, updatedAt: Date.now(), goatId: D.goatId ?? championId() ?? '',
         questions: D.questions.filter(q => (q.q || '').trim()).map(q => ({ id: q.id, q: q.q.trim(),
           answers: Object.fromEntries(Object.entries(q.answers || {}).map(([k, v]) => [k, (v || '').trim()]).filter(([, v]) => v)) })) };
       if (await run(() => db.saveLeCup(clean), 'Le Cup gespeichert 🎙️')) { LC.edit = false; LC.draft = null; render(); window.scrollTo(0, 0); }

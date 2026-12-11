@@ -122,6 +122,8 @@ Die Sounds liegen in `sfx/` (Pixabay Content License, Quellen in `sfx/QUELLEN.tx
 ## Le Cup (Interview)
 Eigener Tab **„Le Cup“** unten links neben Profil. Alle können das Interview lesen, bearbeiten kann nur ein Admin:
 **Le Cup → ✏️ Bearbeiten** → Titel, Einleitung, Fragen anlegen (＋ Frage hinzufügen, ↑ ↓ verschieben, 🗑 löschen) und unter jeder Frage bei „Antworten der Spieler“ die Antwort jedes Spielers eintragen → **💾 Speichern**.
+
+**🐐 GOAT-Block:** Die Antworten des GOAT stehen bei jeder Frage ganz oben in einem eigenen blauen Block (auf der Startseite kommen sie auch zuerst). Welcher Spieler das ist, wird im Interview **fest gespeichert** – wird später jemand anderes GOAT, bleibt der Block trotzdem beim bisherigen. Im Editor unter „🐐 GOAT-Block“ kannst du ihn bei Bedarf selbst umstellen. Ältere Interviews legen ihn beim ersten Öffnen durch einen Admin automatisch fest.
 Leere Fragen und leere Antworten werden beim Speichern weggelassen.
 Mit dem Schalter „Auf der Startseite durchlaufen lassen“ erscheinen die Fragen auf der Startseite zwischen GOAT-Karte und Turnier: Die Frage bleibt stehen, die Antworten wischen einzeln durch, danach kommt die nächste Frage.
 **Rolle „Jean-Remy Cornemuse“:** Ein Admin kann auf dem Profil eines Spielers (mit eigenem Konto) unter „Admin“ den Knopf **„🎙️ Zum Jean-Remy Cornemuse machen“** drücken. Dieser Spieler darf dann die Le-Cup-Seite bearbeiten – sonst nichts. Er wird im Interview oben als Redaktion angezeigt. Es kann mehrere geben.
