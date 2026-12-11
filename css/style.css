@@ -79,8 +79,9 @@ input[type=date], input[type=datetime-local] { color-scheme: dark; min-height: 4
 .av-md { width: 40px; height: 40px; font-size: 14px; }
 .av-lg { width: 60px; height: 60px; font-size: 20px; }
 .av-xl { width: 104px; height: 104px; font-size: 34px; box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--line2); }
-.crown { position: absolute; width: 58%; height: 58%; top: -30%; right: -20%; transform: rotate(28deg); filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); pointer-events: none; }
-.av-xs .crown { width: 80%; height: 80%; top: -45%; right: -35%; }
+.crown { position: absolute; width: 58%; height: 70%; top: -40%; right: -20%; transform: rotate(16deg); object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,.7)); pointer-events: none; }
+.av img.crown { width: 58%; height: 70%; border-radius: 0; object-fit: contain; }
+.av-xs .crown, .av.av-xs img.crown { width: 72%; height: 86%; top: -50%; right: -32%; }
 
 /* ---------- Hero ---------- */
 .hero { position: relative; overflow: hidden; border-radius: 22px; padding: 30px 20px; margin-bottom: 16px; text-align: center;
@@ -1029,7 +1030,7 @@ html, body { overflow-x: clip; }
 .goat-band b::after { content: ''; position: absolute; top: 0; bottom: 0; width: 30%; left: -50%; transform: skewX(-20deg);
   background: linear-gradient(90deg, transparent, rgba(255, 240, 200, .5), transparent); animation: gbsweep 4.2s ease-in-out infinite; }
 @keyframes gbsweep { 0%, 65% { left: -50%; } 100% { left: 130%; } }
-.lc-goat { padding-right: 52px; }
+.lc-goat { padding-right: 52px; padding-top: 16px; }
 .lc-ans.goat b { color: #f3dfa0; }
 @media (prefers-reduced-motion: reduce) { .goat-ring::before, .goat-band b::after { animation: none; } }
 .lc-goat .lc-txt { position: relative; color: #eaf4ff; }

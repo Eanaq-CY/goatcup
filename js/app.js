@@ -46,7 +46,8 @@ const lastCup = () => S.tournaments.filter(t => isCup(t) && t.status === 'finish
   .sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0))[0] || null;
 const placedLast = p => { const t = lastCup(); return t ? Object.keys(t.placements || {}).filter(id => t.placements[id] === p) : []; };
 
-const CROWN = `<svg class="crown" viewBox="0 0 24 24" aria-label="Champion"><path d="M2 8.5l5 4 5-8 5 8 5-4-2.2 11H4.2z" fill="url(#gold)" stroke="#7a5200" stroke-width="1" stroke-linejoin="round"/><circle cx="12" cy="4" r="1.6" fill="#ffe27a"/><circle cx="2.2" cy="8.3" r="1.3" fill="#ffe27a"/><circle cx="21.8" cy="8.3" r="1.3" fill="#ffe27a"/></svg>`;
+// GOAT-Kennzeichen: das Goatcup-Logo (statt Krone) – an Profilbildern und auf der GOAT-Karte
+const CROWN = `<img class="crown" src="img/logo.svg" alt="GOAT" title="Amtierender GOAT">`;
 const TROPHY = `<svg viewBox="0 0 24 24" class="trophy"><path d="M7 3h10v3h3v2a4 4 0 0 1-4 4h-.4A5 5 0 0 1 13 14.9V17h3v3H8v-3h3v-2.1A5 5 0 0 1 8.4 12H8a4 4 0 0 1-4-4V6h3zm0 5V8H6a2 2 0 0 0 1 1.7zm10 0v1.7A2 2 0 0 0 18 8z" fill="url(#gold)"/></svg>`;
 
 function avatar(u, size = 'md') {
@@ -1615,7 +1616,7 @@ function openStatsEditor(u) {
     <div class="se-card">
       <label class="field"><span>Karte & Status</span><select id="se-card">
         <option value="">⚙️ Automatisch${autoNow ? ` (gerade: ${CARD_TYPES[autoNow].name})` : ''}</option>${cardOpts}</select></label>
-      <p class="hint">👑 <b>GOAT</b> macht den Spieler zum <b>amtierenden GOAT</b> (blaue Karte, Krone, Startseite). GOAT, Hero, Inform, Goldener Schuh und Pechvogel gibt es nur einmal – hatte sie vorher jemand anderes manuell, wird er auf Automatisch gesetzt. Tipp: Wer unter „Turniersiege“ mind. 1 hat, bekommt automatisch die Icon-Karte.</p>
+      <p class="hint">👑 <b>GOAT</b> macht den Spieler zum <b>amtierenden GOAT</b> (blaue Karte, Goatcup-Logo am Profilbild, Startseite). GOAT, Hero, Inform, Goldener Schuh und Pechvogel gibt es nur einmal – hatte sie vorher jemand anderes manuell, wird er auf Automatisch gesetzt. Tipp: Wer unter „Turniersiege“ mind. 1 hat, bekommt automatisch die Icon-Karte.</p>
     </div>
     <p class="hint">${esc(dname(u))}: Trage die <b>Gesamtwerte</b> ein, z. B. auch Titel und Spiele aus der Zeit vor der Webseite. Die Werte aus den Turnieren hier zählen weiter automatisch mit – gespeichert wird nur die Korrektur.</p>
     <div class="stat-edit">${ADJ.map(([k, l]) => `<label class="field"><span>${l}<small>auto: ${base[k]}</small></span><input type="number" inputmode="numeric" min="0" data-adj="${k}" value="${cur[k]}"></label>`).join('')}</div>

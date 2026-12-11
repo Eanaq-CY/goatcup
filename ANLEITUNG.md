@@ -132,7 +132,7 @@ Technisch liegt das Interview als Dokument `_lecup` in der Sammlung `tournaments
 
 ## Vergangene Turniere nachtragen
 **Turniere → + Neu → „Vergangenes nachtragen“**: Name, Datum, Teilnehmer und Platzierungen (mindestens den Sieger) eintragen.
-Zählt sofort für Titel, Statistiken und die Krone. Später über „Bearbeiten“ auf der Turnierseite änderbar.
+Zählt sofort für Titel, Statistiken und das GOAT-Logo am Profilbild. Später über „Bearbeiten“ auf der Turnierseite änderbar.
 
 ## Weitere Admins
 Auf dem Profil eines Spielers (mit eigenem Konto) gibt es für Admins den Knopf **„Zum Admin machen“** bzw. **„Admin-Rechte entziehen“**.
@@ -143,7 +143,7 @@ Hängt man `?demo` an die Adresse (z. B. `https://eanaq-cy.github.io/goatcup/?de
 dort kann man unter Profil Beispieldaten laden und alles gefahrlos ausprobieren.
 
 ## Sonstiges
-- **Krone 👑**: Der Sieger des zuletzt beendeten Turniers bekommt automatisch die Krone am Profilbild.
+- **GOAT-Logo**: Der Sieger des zuletzt beendeten Turniers bekommt automatisch das Goatcup-Logo am Profilbild und auf seiner GOAT-Karte (statt einer Krone).
 - **Unentschieden** in K.-o.-Spielen: Admin trägt dann zusätzlich das Elfmeterschießen ein.
 - **Ergebnis korrigiert**: Folgespiele, deren Paarung sich dadurch ändert, werden automatisch zurückgesetzt.
 - **Gastspieler**: Spieler ohne eigenes Konto (legt der Admin unter Spieler → "+ Spieler" an).
