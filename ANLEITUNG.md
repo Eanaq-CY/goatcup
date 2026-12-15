@@ -125,6 +125,11 @@ Eigener Tab **„Le Cup“** unten links neben Profil. Alle können das Intervie
 
 **🐐 GOAT-Block:** Die Antworten des GOAT stehen bei jeder Frage ganz oben in einem eigenen blauen Block (auf der Startseite kommen sie auch zuerst). Welcher Spieler das ist, wird im Interview **fest gespeichert** – wird später jemand anderes GOAT, bleibt der Block trotzdem beim bisherigen. Im Editor unter „🐐 GOAT-Block“ kannst du ihn bei Bedarf selbst umstellen. Ältere Interviews legen ihn beim ersten Öffnen durch einen Admin automatisch fest.
 Leere Fragen und leere Antworten werden beim Speichern weggelassen.
+
+**Mehrere Interviews:** Le Cup zeigt oben das neueste Interview, darunter „Frühere Interviews“. Admins/Jean-Remy Cornemuse legen mit **＋ Neues Interview** weitere an (Titel, Datum, Einleitung). Im Interview: **✏️ Bearbeiten**, unten **🗑 Interview löschen**.
+**Bezug auf andere Interviews:** Im Editor bei „↩ Bezug auf ein anderes Interview“ ein früheres wählen – es wird oben verlinkt, und das alte Interview zeigt „Spätere Interviews mit Bezug hierauf“. Pro Frage kann man unter „↩ Bezug auf eine frühere Frage“ eine alte Frage wählen: Dann steht die alte Frage über der neuen und bei jedem Spieler seine damalige Antwort („Damals“). **↪ Folge-Interview** legt ein neues Interview mit denselben Fragen an, jede schon mit Bezug auf die alte.
+Alle Interviews liegen weiter im Dokument `_lecup` (Feld `interviews`) – keine neuen Firestore-Regeln nötig. Das bisherige Interview wird automatisch übernommen.
+
 Mit dem Schalter „Auf der Startseite durchlaufen lassen“ erscheinen die Fragen auf der Startseite zwischen GOAT-Karte und Turnier: Die Frage bleibt stehen, die Antworten wischen einzeln durch, danach kommt die nächste Frage.
 **Rolle „Jean-Remy Cornemuse“:** Ein Admin kann auf dem Profil eines Spielers (mit eigenem Konto) unter „Admin“ den Knopf **„🎙️ Zum Jean-Remy Cornemuse machen“** drücken. Dieser Spieler darf dann die Le-Cup-Seite bearbeiten – sonst nichts. Er wird im Interview oben als Redaktion angezeigt. Es kann mehrere geben.
 Dafür müssen die aktuellen `firestore.rules` in der Firebase-Konsole veröffentlicht sein (Firestore → Regeln → Inhalt komplett ersetzen → Veröffentlichen).

@@ -875,25 +875,45 @@ function openFavEditor(t) {
   });
 }
 
-// ================================================================ Le Cup – Interview (Fragen & Antworten)
+// ================================================================ Le Cup – Interviews (Fragen & Antworten)
+// Alle Interviews liegen im Sonder-Dokument „_lecup“ im Feld interviews – dafür reichen die bestehenden Firestore-Regeln.
+// Ältere Daten (genau ein Interview direkt im Dokument) gelten beim Lesen als erstes Interview und werden beim nächsten Speichern umgestellt.
+const LC_OLD = ['title', 'intro', 'showHome', 'goatId', 'updatedAt', 'questions'];
+const lcToday = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+function lcAll() {
+  const L = S.lecup; if (!L) return [];
+  const list = Array.isArray(L.interviews) ? L.interviews
+    : (L.questions?.length || L.title) ? [{ id: 'lc1', createdAt: L.updatedAt || 0, date: L.updatedAt ? new Date(L.updatedAt).toISOString().slice(0, 10) : '',
+      ...Object.fromEntries(LC_OLD.filter(k => L[k] !== undefined).map(k => [k, L[k]])) }] : [];
+  return [...list].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+}
+const lcById = id => lcAll().find(i => i.id === id) || null;
+const lcQs = I => (I?.questions || []).filter(q => (q.q || '').trim());
+const lcTitle = I => (I?.title || '').trim() || 'Le Cup';
+const lcDate = I => I?.date ? fmtBirth(I.date) : I?.createdAt ? fmtDate(I.createdAt) : '';
+// Bezug einer Frage auf eine Frage aus einem anderen Interview: ref = { iid, qid }
+const lcFindQ = ref => { const I = ref?.iid && lcById(ref.iid), q = I && lcQs(I).find(x => x.id === ref.qid); return q ? { I, q, n: lcQs(I).indexOf(q) + 1 } : null; };
+const lcPrev = (ref, uid) => { const a = (lcFindQ(ref)?.q.answers?.[uid] || '').trim(); return a ? `<span class="lc-prev"><em>Damals</em>${esc(a)}</span>` : ''; };
+
 const lcUsers = () => Object.values(S.users).filter(u => !u.deleted).sort((a, b) => dname(a).localeCompare(dname(b)));
 const lcAnswers = q => lcUsers().filter(u => (q.answers?.[u.id] || '').trim()).map(u => ({ u, a: q.answers[u.id].trim() }));
-// GOAT-Block: fest im Interview gespeichert (goatId) – bleibt, auch wenn später jemand anderes GOAT wird
-const lcGoatId = () => S.lecup?.goatId || championId();
-const lcGoatAns = q => { const id = lcGoatId(), u = S.users[id], a = (q.answers?.[id] || '').trim(); return u && !u.deleted && a ? { u, a } : null; };
-const lcRest = q => lcAnswers(q).filter(x => x.u.id !== lcGoatId());
-const lcGoatHTML = g => `<a class="rank-row lc-row lc-goat" href="#/spieler/${g.u.id}"><span class="goat-ring">${avatar(g.u, 'sm')}</span><span class="lc-who">${esc(dname(g.u))}</span><span class="lc-txt">${esc(g.a)}</span>
+const lcPlayers = I => new Set(lcQs(I).flatMap(q => lcAnswers(q).map(x => x.u.id))).size;
+const lcStats = I => { const n = lcQs(I).length; return `${n} ${n === 1 ? 'Frage' : 'Fragen'} · ${lcPlayers(I)} Spieler`; };
+// GOAT-Block: pro Interview fest gespeichert (goatId) – bleibt, auch wenn später jemand anderes GOAT wird
+const lcGoatId = I => I?.goatId || championId();
+const lcGoatAns = (I, q) => { const id = lcGoatId(I), u = S.users[id], a = (q.answers?.[id] || '').trim(); return u && !u.deleted && a ? { u, a } : null; };
+const lcRest = (I, q) => lcAnswers(q).filter(x => x.u.id !== lcGoatId(I));
+const lcGoatHTML = (g, prev = '') => `<a class="rank-row lc-row lc-goat" href="#/spieler/${g.u.id}"><span class="goat-ring">${avatar(g.u, 'sm')}</span><span class="lc-who">${esc(dname(g.u))}</span><span class="lc-txt">${esc(g.a)}${prev}</span>
   <span class="goat-band" aria-label="GOAT"><b>GOAT</b></span></a>`;
 
-// --- Startseite: Frage bleibt stehen, Antworten wischen einzeln durch, dann nächste Frage
+// --- Startseite: Frage bleibt stehen, Antworten wischen einzeln durch, dann nächste Frage (alle Interviews mit „Startseite“)
 function lcTickerData() {
-  const L = S.lecup;
-  if (!L || L.showHome === false) return [];
-  return (L.questions || []).filter(q => (q.q || '').trim()).map(q => { const g = lcGoatAns(q); return { q: q.q.trim(), list: [...(g ? [{ ...g, goat: true }] : []), ...lcRest(q)] }; }).filter(x => x.list.length);
+  return lcAll().filter(I => I.showHome !== false).flatMap(I => lcQs(I).map((q, i) => { const g = lcGoatAns(I, q);
+    return { I, n: i + 1, q: q.q.trim(), list: [...(g ? [{ ...g, goat: true }] : []), ...lcRest(I, q)] }; })).filter(x => x.list.length);
 }
 function lcTickerHTML() {
   return `<section class="lc-tick"><a class="lc-tick-in" href="#/lecup" aria-label="Le Cup – Interview öffnen">
-    <div class="lc-tick-h"><span class="lc-mic">🎙️</span><b>Le Cup</b>${S.lecup.title ? `<small>${esc(S.lecup.title)}</small>` : ''}<i class="lc-dots"></i></div>
+    <div class="lc-tick-h"><span class="lc-mic">🎙️</span><b>Le Cup</b><small class="lc-tick-t"></small><i class="lc-dots"></i></div>
     <div class="lc-q-wrap"><div class="lc-q"></div></div>
     <div class="lc-a-wrap"></div></a></section>`;
 }
@@ -901,6 +921,7 @@ let lcTimer = null;
 function startTicker(data) {
   clearTimeout(lcTimer);
   const root = app.querySelector('.lc-tick'); if (!root) return;
+  const link = root.querySelector('.lc-tick-in'), title = root.querySelector('.lc-tick-t');
   const qBox = root.querySelector('.lc-q-wrap'), aBox = root.querySelector('.lc-a-wrap'), dots = root.querySelector('.lc-dots');
   let qi = 0, ai = -1;
   const alive = () => document.body.contains(root);
@@ -910,8 +931,10 @@ function startTicker(data) {
     const el = document.createElement('div'); el.className = cls + ' in'; el.innerHTML = html; box.appendChild(el);
   };
   const showQ = () => {
-    swap(qBox, 'lc-q', `<span>F${qi + 1}</span>${esc(data[qi].q)}`);
-    dots.innerHTML = data.map((_, i) => `<em class="${i === qi ? 'on' : ''}"></em>`).join('');
+    const cur = data[qi];
+    swap(qBox, 'lc-q', `<span>F${cur.n}</span>${esc(cur.q)}`);
+    link.href = `#/lecup/${cur.I.id}`; title.textContent = lcTitle(cur.I);
+    dots.innerHTML = data.filter(x => x.I === cur.I).map(x => `<em class="${x === cur ? 'on' : ''}"></em>`).join('');
   };
   const step = () => {
     if (!alive()) return;
@@ -924,62 +947,125 @@ function startTicker(data) {
   showQ(); step();
 }
 
-// --- Seite „Le Cup“: Ansicht für alle, Editor für Admins
-const LC = { edit: false, draft: null, open: new Set() };
+// --- Seite „Le Cup“: Übersicht aller Interviews, einzelnes Interview, Editor für Admins / Jean-Remy Cornemuse
+const LC = { edit: false, draft: null, open: new Set(), scrolled: null };
+window.addEventListener('hashchange', () => { LC.scrolled = null; });
 const lcNewQ = () => ({ id: B.newId(), q: '', answers: {} });
-function pageLeCup() {
+const lcRefTag = I => { const r = lcById(I.refId); return r ? `<span class="lc-tag">↩ Bezug auf „${esc(lcTitle(r))}“</span>` : ''; };
+const lcItemHTML = I => `<a class="lc-item" href="#/lecup/${I.id}"><span class="lc-item-d">${lcDate(I) || '–'}</span><span class="lc-item-m"><b>${esc(lcTitle(I))}</b>
+  <small>${lcStats(I)}</small>${lcRefTag(I)}</span><span class="lc-item-go">›</span></a>`;
+
+function pageLeCup(arg) {
   if (LC.edit && canEditLeCup()) return lcEditor();
   LC.edit = false;
-  const L = S.lecup, qs = (L?.questions || []).filter(q => (q.q || '').trim());
-  let h = `<div class="page-head"><h1>🎙️ Le Cup</h1>${canEditLeCup() ? '<button class="btn sm" id="lc-edit">✏️ Bearbeiten</button>' : ''}</div>`;
-  if (!qs.length) {
-    h += empty('<div class="big">🎙️</div>Noch kein Interview veröffentlicht.', canEditLeCup() ? '<button class="btn" id="lc-edit2">Interview anlegen</button>' : '');
+  if (arg) { const I = lcById(arg); if (I) return lcView(I, location.hash.split('/')[3]); }
+  const all = lcAll(), ed = canEditLeCup();
+  let h = `<div class="page-head"><h1>🎙️ Le Cup</h1>${ed ? '<button class="btn sm" id="lc-new">＋ Neues Interview</button>' : ''}</div>`;
+  if (!all.length) {
+    h += empty('<div class="big">🎙️</div>Noch kein Interview veröffentlicht.', ed ? '<button class="btn" id="lc-new2">Interview anlegen</button>' : '');
   } else {
-    const reps = Object.values(S.users).filter(u => !u.deleted && u.lecup);
-    h += `<div class="lc-hero"><div class="lc-hero-k">Das Interview</div><h2>${esc(L.title || 'Le Cup')}</h2>${L.intro ? `<p>${esc(L.intro)}</p>` : ''}
-      <small>${qs.length} ${qs.length === 1 ? 'Frage' : 'Fragen'} · ${new Set(qs.flatMap(q => lcAnswers(q).map(x => x.u.id))).size} Spieler${L.updatedAt ? ` · aktualisiert ${fmtDate(L.updatedAt)}` : ''}</small>
-      ${reps.length ? `<div class="lc-by">🎙️ ${reps.map(u => `<a href="#/spieler/${u.id}">${avatar(u, 'xs')}${esc(dname(u))}</a>`).join('')}<span>${LC_ROLE}</span></div>` : ''}</div>`;
-    h += qs.map((q, i) => { const g = lcGoatAns(q), list = lcRest(q); return `<section class="lc-qcard"><h3><span class="lc-num">F${i + 1}</span>${esc(q.q)}</h3>
-      ${g ? lcGoatHTML(g) : ''}
-      ${list.length ? `<div class="rank lc-rows">${list.map(({ u, a }) => `<a class="rank-row lc-row" href="#/spieler/${u.id}">${avatar(u, 'sm')}<span class="lc-who">${esc(dname(u))}</span><span class="lc-txt">${esc(a)}</span></a>`).join('')}</div>`
-        : g ? '' : '<p class="hint">Noch keine Antworten.</p>'}</section>`; }).join('');
+    const [top, ...rest] = all;
+    h += `<a class="lc-hero lc-hero-link" href="#/lecup/${top.id}"><div class="lc-hero-k">Neuestes Interview${lcDate(top) ? ` · ${lcDate(top)}` : ''}</div>
+      <h2>${esc(lcTitle(top))}</h2>${top.intro ? `<p class="lc-clamp">${esc(top.intro)}</p>` : ''}
+      <small>${lcStats(top)}</small>${lcRefTag(top)}<span class="lc-read">Interview lesen ›</span></a>`;
+    if (rest.length) h += section(`Frühere Interviews <small class="lc-cnt">${rest.length}</small>`, `<div class="lc-list">${rest.map(lcItemHTML).join('')}</div>`);
   }
   return { html: h, mount() {
-    const go = () => { LC.edit = true; LC.draft = structuredClone(S.lecup || { title: '', intro: '', showHome: true, questions: [] }); delete LC.draft.kind;
-      if (!LC.draft.questions?.length) LC.draft.questions = [lcNewQ()];
-      LC.open = new Set([LC.draft.questions[0].id]); render(); window.scrollTo(0, 0); };
-    document.getElementById('lc-edit')?.addEventListener('click', go);
-    document.getElementById('lc-edit2')?.addEventListener('click', go);
-    if (S.lecup && !S.lecup.goatId && championId() && canEditLeCup()) { const { kind, ...doc } = S.lecup; db.saveLeCup({ ...doc, goatId: championId() }).catch(() => {}); }
+    for (const b of ['lc-new', 'lc-new2']) document.getElementById(b)?.addEventListener('click', () => lcStartEdit(null));
   } };
 }
+
+function lcView(I, qid) {
+  const qs = lcQs(I), all = lcAll(), i = all.indexOf(I), ed = canEditLeCup();
+  const ref = lcById(I.refId), newer = all[i - 1], older = all[i + 1];
+  const later = all.filter(x => x.id !== I.id && (x.refId === I.id || (x.questions || []).some(q => q.ref?.iid === I.id)));
+  const reps = Object.values(S.users).filter(u => !u.deleted && u.lecup);
+  let h = `<div class="page-head lc-head"><a class="btn sm ghost" href="#/lecup">← Alle Interviews</a>${ed ? `<div class="lc-head-b">
+    <button class="btn sm ghost" id="lc-follow" title="Neues Interview mit denselben Fragen, das sich auf dieses bezieht">↪ Folge-Interview</button>
+    <button class="btn sm" id="lc-edit">✏️ Bearbeiten</button></div>` : ''}</div>`;
+  h += `<div class="lc-hero"><div class="lc-hero-k">Das Interview${lcDate(I) ? ` · ${lcDate(I)}` : ''}</div><h2>${esc(lcTitle(I))}</h2>${I.intro ? `<p>${esc(I.intro)}</p>` : ''}
+    <small>${lcStats(I)}${I.updatedAt ? ` · aktualisiert ${fmtDate(I.updatedAt)}` : ''}</small>
+    ${ref ? `<a class="lc-ref" href="#/lecup/${ref.id}"><span>↩ Bezug auf</span><b>${esc(lcTitle(ref))}</b><small>${lcDate(ref)}</small></a>` : ''}
+    ${reps.length ? `<div class="lc-by">🎙️ ${reps.map(u => `<a href="#/spieler/${u.id}">${avatar(u, 'xs')}${esc(dname(u))}</a>`).join('')}<span>${LC_ROLE}</span></div>` : ''}</div>`;
+  if (!qs.length) h += empty('Dieses Interview hat noch keine Fragen.');
+  h += qs.map((q, n) => {
+    const g = lcGoatAns(I, q), list = lcRest(I, q), r = lcFindQ(q.ref);
+    return `<section class="lc-qcard" id="lcq-${q.id}">
+      ${r ? `<a class="lc-qref" href="#/lecup/${r.I.id}/${r.q.id}"><span>↩ Bezug auf F${r.n} aus „${esc(lcTitle(r.I))}“</span><q>${esc(r.q.q)}</q></a>` : ''}
+      <h3><span class="lc-num">F${n + 1}</span>${esc(q.q)}</h3>
+      ${g ? lcGoatHTML(g, lcPrev(q.ref, g.u.id)) : ''}
+      ${list.length ? `<div class="rank lc-rows">${list.map(({ u, a }) => `<a class="rank-row lc-row" href="#/spieler/${u.id}">${avatar(u, 'sm')}<span class="lc-who">${esc(dname(u))}</span><span class="lc-txt">${esc(a)}${lcPrev(q.ref, u.id)}</span></a>`).join('')}</div>`
+        : g ? '' : '<p class="hint">Noch keine Antworten.</p>'}</section>`;
+  }).join('');
+  if (later.length) h += section('↪ Spätere Interviews mit Bezug hierauf', `<div class="lc-list">${later.map(lcItemHTML).join('')}</div>`);
+  if (newer || older) h += `<div class="lc-nav">${older ? `<a class="btn ghost" href="#/lecup/${older.id}">‹ Älteres</a>` : '<span></span>'}${newer ? `<a class="btn ghost" href="#/lecup/${newer.id}">Neueres ›</a>` : ''}</div>`;
+  return { html: h, mount() {
+    document.getElementById('lc-edit')?.addEventListener('click', () => lcStartEdit(I));
+    document.getElementById('lc-follow')?.addEventListener('click', () => lcStartEdit(I, true));
+    if (qid && LC.scrolled !== location.hash) {
+      LC.scrolled = location.hash;
+      setTimeout(() => { const el = document.getElementById('lcq-' + qid); if (!el) return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.remove('lc-flash'); void el.offsetWidth; el.classList.add('lc-flash'); }, 80);
+    }
+  } };
+}
+
+// Editor öffnen: I = null → neues Interview, follow → Folge-Interview mit denselben Fragen (jede mit Bezug auf die alte Frage)
+function lcStartEdit(I, follow = false) {
+  const base = { id: B.newId(), title: '', intro: '', date: lcToday(), showHome: true, refId: '', createdAt: Date.now(), questions: [] };
+  const D = !I ? base : follow
+    ? { ...base, refId: I.id, questions: lcQs(I).map(q => ({ id: B.newId(), q: q.q, answers: {}, ref: { iid: I.id, qid: q.id } })) }
+    : { ...structuredClone(I), date: I.date || lcToday() };
+  D.isNew = !I || follow;
+  if (!D.questions?.length) D.questions = [lcNewQ()];
+  LC.edit = true; LC.draft = D; LC.open = new Set([D.questions[0].id]);
+  render(); window.scrollTo(0, 0);
+}
+const lcShort = (s, n = 60) => { s = (s || '').trim().replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 function lcEditor() {
   const D = LC.draft, users = lcUsers();
-  let h = `<div class="page-head"><h1>🎙️ Le Cup bearbeiten</h1></div>
+  // andere Interviews: das, auf das sich dieses Interview bezieht, zuerst
+  const others = lcAll().filter(x => x.id !== D.id).sort((a, b) => (b.id === D.refId) - (a.id === D.refId));
+  let h = `<div class="page-head"><h1>🎙️ ${D.isNew ? 'Neues Interview' : 'Interview bearbeiten'}</h1></div>
     <div class="card">
       <label class="field"><span>Titel</span><input data-lc="title" value="${esc(D.title || '')}" maxlength="60" placeholder="z. B. Interview zum Goatcup #3"></label>
+      <label class="field"><span>Datum</span><input type="date" data-lc="date" value="${esc(D.date || '')}"></label>
       <label class="field"><span>Einleitung <small>(optional)</small></span><textarea data-lc="intro" rows="2">${esc(D.intro || '')}</textarea></label>
+      <label class="field"><span>↩ Bezug auf ein anderes Interview <small>(optional)</small></span><select data-lc="refId">
+        <option value="">– kein Bezug –</option>${lcAll().filter(x => x.id !== D.id).map(x => `<option value="${x.id}"${D.refId === x.id ? ' selected' : ''}>${esc(lcTitle(x))}${lcDate(x) ? ` (${lcDate(x)})` : ''}</option>`).join('')}</select></label>
       <label class="switch"><input type="checkbox" data-lc="showHome"${D.showHome !== false ? ' checked' : ''}><span></span>Auf der Startseite durchlaufen lassen</label>
       <label class="field"><span>🐐 GOAT-Block <small>(bleibt fest, auch wenn später jemand anderes GOAT wird)</small></span><select data-lc="goatId">
         <option value="">– keiner –</option>${users.map(u => `<option value="${u.id}"${(D.goatId ?? championId()) === u.id ? ' selected' : ''}>${esc(dname(u))}</option>`).join('')}</select></label>
     </div>`;
   h += D.questions.map((q, i) => {
-    const n = users.filter(u => (q.answers?.[u.id] || '').trim()).length;
+    const n = users.filter(u => (q.answers?.[u.id] || '').trim()).length, rv = q.ref?.iid ? `${q.ref.iid}|${q.ref.qid}` : '';
     return `<div class="card lc-ed" data-qi="${i}">
       <div class="lc-ed-h"><span class="lc-num">F${i + 1}</span>
         <button class="icon-btn sm" data-act="up" ${i ? '' : 'disabled'} aria-label="Nach oben">↑</button>
         <button class="icon-btn sm" data-act="down" ${i < D.questions.length - 1 ? '' : 'disabled'} aria-label="Nach unten">↓</button>
         <button class="icon-btn sm danger" data-act="del" aria-label="Frage löschen">🗑</button></div>
       <label class="field"><span>Frage</span><textarea data-q="${i}" rows="2" placeholder="Was war dein bestes Tor?">${esc(q.q || '')}</textarea></label>
+      ${others.length ? `<label class="field lc-ref-ed"><span>↩ Bezug auf eine frühere Frage <small>(optional – zeigt die alten Antworten mit an)</small></span><select data-r="${i}">
+        <option value="">– keiner –</option>${others.map(x => lcQs(x).length ? `<optgroup label="${esc(lcTitle(x))}${lcDate(x) ? ` · ${lcDate(x)}` : ''}">${lcQs(x).map((y, k) =>
+          `<option value="${x.id}|${y.id}"${rv === `${x.id}|${y.id}` ? ' selected' : ''}>F${k + 1}: ${esc(lcShort(y.q))}</option>`).join('')}</optgroup>` : '').join('')}</select></label>` : ''}
       <details class="lc-answers" data-id="${q.id}"${LC.open.has(q.id) ? ' open' : ''}><summary>Antworten der Spieler <b class="lc-cnt">${n}/${users.length}</b></summary>
-        ${users.map(u => `<label class="lc-ans-ed">${avatar(u, 'sm')}<span>${esc(dname(u))}</span><textarea data-a="${i}" data-u="${u.id}" rows="2" placeholder="Antwort von ${esc(dname(u))} …">${esc(q.answers?.[u.id] || '')}</textarea></label>`).join('')}
+        ${users.map(u => `<label class="lc-ans-ed">${avatar(u, 'sm')}<span>${esc(dname(u))}</span><textarea data-a="${i}" data-u="${u.id}" rows="2" placeholder="Antwort von ${esc(dname(u))} …">${esc(q.answers?.[u.id] || '')}</textarea>${lcPrev(q.ref, u.id)}</label>`).join('')}
       </details></div>`;
   }).join('');
   h += `<button class="btn ghost block" id="lc-add">＋ Frage hinzufügen</button>
+    ${D.isNew ? '' : '<button class="btn danger block" id="lc-del">🗑 Interview löschen</button>'}
     <div class="lc-bar"><button class="btn ghost" id="lc-cancel">Abbrechen</button><button class="btn" id="lc-save">💾 Speichern</button></div>`;
   return { html: h, mount() {
     app.querySelectorAll('[data-lc]').forEach(el => el.oninput = el.onchange = () => { D[el.dataset.lc] = el.type === 'checkbox' ? el.checked : el.value; });
     app.querySelectorAll('[data-q]').forEach(el => el.oninput = () => { D.questions[+el.dataset.q].q = el.value; });
+    app.querySelectorAll('[data-r]').forEach(el => el.onchange = () => {
+      const q = D.questions[+el.dataset.r], [iid, qid] = el.value.split('|');
+      q.ref = el.value ? { iid, qid } : null;
+      const r = lcFindQ(q.ref);
+      if (r && !(q.q || '').trim()) q.q = r.q.q;   // leere Frage: Text der alten Frage übernehmen
+      if (r) LC.open.add(q.id);
+      render();
+    });
     app.querySelectorAll('[data-a]').forEach(el => el.oninput = () => {
       const q = D.questions[+el.dataset.a]; (q.answers ||= {})[el.dataset.u] = el.value;
       const box = el.closest('.lc-ed'); box.querySelector('.lc-cnt').textContent = `${users.filter(u => (q.answers[u.id] || '').trim()).length}/${users.length}`;
@@ -993,12 +1079,21 @@ function lcEditor() {
     });
     document.getElementById('lc-add').onclick = () => { const q = lcNewQ(); D.questions.push(q); LC.open.add(q.id); render();
       setTimeout(() => app.querySelector(`.lc-ed[data-qi="${D.questions.length - 1}"] textarea`)?.focus(), 50); };
-    document.getElementById('lc-cancel').onclick = () => { if (!confirm('Änderungen verwerfen?')) return; LC.edit = false; LC.draft = null; render(); };
+    const leave = hash => { LC.edit = false; LC.draft = null; if (location.hash !== hash) location.hash = hash; else render(); window.scrollTo(0, 0); };
+    document.getElementById('lc-cancel').onclick = () => { if (!confirm('Änderungen verwerfen?')) return; leave(D.isNew ? '#/lecup' : `#/lecup/${D.id}`); };
+    // Gespeichert wird immer die aktuelle Liste aus der Datenbank – so gehen parallel bearbeitete andere Interviews nicht verloren
+    const store = list => db.saveLeCup({ v: 2, interviews: list });
+    document.getElementById('lc-del')?.addEventListener('click', async () => {
+      if (!confirm(`Interview „${lcTitle(D)}“ mit allen Fragen und Antworten löschen?`)) return;
+      if (await run(() => store(lcAll().filter(x => x.id !== D.id)), 'Interview gelöscht')) leave('#/lecup');
+    });
     document.getElementById('lc-save').onclick = async () => {
-      const clean = { title: (D.title || '').trim(), intro: (D.intro || '').trim(), showHome: D.showHome !== false, updatedAt: Date.now(), goatId: D.goatId ?? championId() ?? '',
-        questions: D.questions.filter(q => (q.q || '').trim()).map(q => ({ id: q.id, q: q.q.trim(),
+      const clean = { id: D.id, title: (D.title || '').trim(), intro: (D.intro || '').trim(), date: D.date || lcToday(), showHome: D.showHome !== false,
+        refId: D.refId || '', createdAt: D.createdAt || Date.now(), updatedAt: Date.now(), goatId: D.goatId ?? championId() ?? '',
+        questions: D.questions.filter(q => (q.q || '').trim()).map(q => ({ id: q.id, q: q.q.trim(), ...(q.ref?.iid ? { ref: { iid: q.ref.iid, qid: q.ref.qid } } : {}),
           answers: Object.fromEntries(Object.entries(q.answers || {}).map(([k, v]) => [k, (v || '').trim()]).filter(([, v]) => v)) })) };
-      if (await run(() => db.saveLeCup(clean), 'Le Cup gespeichert 🎙️')) { LC.edit = false; LC.draft = null; render(); window.scrollTo(0, 0); }
+      if (!clean.title && !clean.questions.length) return toast('Bitte einen Titel oder mindestens eine Frage eintragen.', 'err');
+      if (await run(() => store([...lcAll().filter(x => x.id !== clean.id), clean]), 'Le Cup gespeichert 🎙️')) leave(`#/lecup/${clean.id}`);
     };
   } };
 }

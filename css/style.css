@@ -1395,3 +1395,38 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 .ff-home { margin: 0 0 22px; }
 .ffp-it.static { cursor: default; }
 .ffp-it.static .fut { transform: none !important; }
+/* Le Cup: mehrere Interviews, Bezüge */
+.lc-hero-link { display: block; color: inherit; transition: border-color .2s, transform .2s; }
+.lc-hero-link:active { transform: scale(.99); }
+@media (hover: hover) { .lc-hero-link:hover { border-color: var(--gold); } }
+.lc-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.lc-read { display: block; margin-top: 10px; font-weight: 700; font-size: 14px; color: var(--gold); }
+.lc-tag { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 600; color: var(--gold2); background: rgba(var(--accent-rgb), .1); border: 1px solid rgba(var(--accent-rgb), .25); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-hero .lc-tag { margin-left: 6px; }
+.lc-list { display: flex; flex-direction: column; gap: 8px; }
+.lc-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); color: inherit; }
+@media (hover: hover) { .lc-item:hover { border-color: var(--line2); } }
+.lc-item-d { flex: none; width: 74px; font: 700 13px 'Saira Condensed', sans-serif; letter-spacing: .04em; color: var(--gold); }
+.lc-item-m { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.lc-item-m b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.lc-item-m small { color: var(--muted); font-size: 12px; }
+.lc-item-go { flex: none; color: var(--muted); font-size: 22px; }
+.sec-head .lc-cnt { margin-left: 2px; }
+.lc-head { flex-wrap: wrap; }
+.lc-head-b { display: flex; gap: 8px; margin-left: auto; }
+.lc-ref { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 12px; padding: 9px 12px; border-radius: 10px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); color: inherit; }
+.lc-ref span { font-size: 12px; font-weight: 700; color: var(--gold); }
+.lc-ref b { font-size: 14px; }
+.lc-ref small { margin-left: auto; }
+.lc-qref { display: block; margin: 0 0 8px; padding: 8px 11px; border-left: 3px solid var(--gold); border-radius: 0 10px 10px 0; background: var(--card); color: inherit; }
+.lc-qref span { display: block; font-size: 11.5px; font-weight: 700; color: var(--gold); letter-spacing: .02em; }
+.lc-qref q { display: block; margin-top: 2px; font-size: 13.5px; color: var(--muted); font-style: italic; }
+.lc-qref q::before, .lc-qref q::after { content: none; }
+.lc-prev { display: block; margin-top: 6px; padding: 6px 9px; border-radius: 8px; background: rgba(255, 255, 255, .04); border: 1px dashed var(--line2); font-size: 12.5px; color: var(--muted); white-space: pre-line; }
+.lc-prev em { display: block; font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.lc-goat .lc-prev { background: rgba(0, 0, 0, .25); border-color: rgba(255, 255, 255, .2); color: #cfe3f7; }
+.lc-ans-ed .lc-prev { grid-column: 1 / -1; margin-top: 0; }
+.lc-nav { display: flex; justify-content: space-between; gap: 10px; margin: 6px 0 18px; }
+.lc-flash { animation: lcFlash 1.6s ease; }
+@keyframes lcFlash { 0%, 40% { box-shadow: 0 0 0 2px var(--gold); border-radius: var(--r); } 100% { box-shadow: 0 0 0 2px transparent; } }
+@media (prefers-reduced-motion: reduce) { .lc-flash { animation: none; } }
