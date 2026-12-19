@@ -2,7 +2,7 @@ import { initDB, db, DEMO, errMsg } from './db.js';
 import * as B from './bracket.js';
 
 // ================================================================ State
-const S = { users: {}, tournaments: [], lecup: null, bets: [], me: null, ready: false, authReady: false, error: null };
+const S = { users: {}, tournaments: [], lecup: null, bets: [], reactions: null, me: null, ready: false, authReady: false, error: null };
 let ST = {}; // berechnete Statistiken
 const app = document.getElementById('app');
 const modalEl = document.getElementById('modal');
@@ -986,15 +986,15 @@ function lcView(I, qid) {
   h += `<div class="lc-hero"><div class="lc-hero-k">Das Interview${lcDate(I) ? ` · ${lcDate(I)}` : ''}</div><h2>${esc(lcTitle(I))}</h2>${I.intro ? `<p>${esc(I.intro)}</p>` : ''}
     <small>${lcStats(I)}${I.updatedAt ? ` · aktualisiert ${fmtDate(I.updatedAt)}` : ''}</small>
     ${ref ? `<a class="lc-ref" href="#/lecup/${ref.id}"><span>↩ Bezug auf</span><b>${esc(lcTitle(ref))}</b><small>${lcDate(ref)}</small></a>` : ''}
-    ${reps.length ? `<div class="lc-by">🎙️ ${reps.map(u => `<a href="#/spieler/${u.id}">${avatar(u, 'xs')}${esc(dname(u))}</a>`).join('')}<span>${LC_ROLE}</span></div>` : ''}</div>`;
+    ${reps.length ? `<div class="lc-by">🎙️ ${reps.map(u => `<a href="#/spieler/${u.id}">${avatar(u, 'xs')}${esc(dname(u))}</a>`).join('')}<span>${LC_ROLE}</span></div>` : ''}${rxBar(I.id, 'hero')}</div>`;
   if (!qs.length) h += empty('Dieses Interview hat noch keine Fragen.');
   h += qs.map((q, n) => {
     const g = lcGoatAns(I, q), list = lcRest(I, q), r = lcFindQ(q.ref);
     return `<section class="lc-qcard" id="lcq-${q.id}">
       ${r ? `<a class="lc-qref" href="#/lecup/${r.I.id}/${r.q.id}"><span>↩ Bezug auf F${r.n} aus „${esc(lcTitle(r.I))}“</span><q>${esc(r.q.q)}</q></a>` : ''}
       <h3><span class="lc-num">F${n + 1}</span>${esc(q.q)}</h3>
-      ${g ? lcGoatHTML(g, lcPrev(q.ref, g.u.id)) : ''}
-      ${list.length ? `<div class="rank lc-rows">${list.map(({ u, a }) => `<a class="rank-row lc-row" href="#/spieler/${u.id}">${avatar(u, 'sm')}<span class="lc-who">${esc(dname(u))}</span><span class="lc-txt">${esc(a)}${lcPrev(q.ref, u.id)}</span></a>`).join('')}</div>`
+      ${g ? `<div class="lc-ab goat" data-rx="${I.id}:${q.id}:${g.u.id}">${lcGoatHTML(g, lcPrev(q.ref, g.u.id))}${rxBar(`${I.id}:${q.id}:${g.u.id}`)}</div>` : ''}
+      ${list.length ? `<div class="rank lc-rows">${list.map(({ u, a }) => `<div class="lc-ab" data-rx="${I.id}:${q.id}:${u.id}"><a class="rank-row lc-row" href="#/spieler/${u.id}">${avatar(u, 'sm')}<span class="lc-who">${esc(dname(u))}</span><span class="lc-txt">${esc(a)}${lcPrev(q.ref, u.id)}</span></a>${rxBar(`${I.id}:${q.id}:${u.id}`)}</div>`).join('')}</div>`
         : g ? '' : '<p class="hint">Noch keine Antworten.</p>'}</section>`;
   }).join('');
   if (later.length) h += section('↪ Spätere Interviews mit Bezug hierauf', `<div class="lc-list">${later.map(lcItemHTML).join('')}</div>`);
@@ -1097,6 +1097,78 @@ function lcEditor() {
     };
   } };
 }
+
+// ---------------------------------------------------------------- Emoji-Reaktionen (wie in Instagram-Nachrichten)
+// Schlüssel: „<Interview>“ für das ganze Interview, „<Interview>:<Frage>:<Spieler>“ für eine Antwort. Pro Person ein Emoji je Schlüssel.
+const RX_QUICK = ['❤️', '😂', '😮', '😢', '😡', '🔥', '🐐'];
+const RX_MORE = ['👍', '👎', '👏', '🙌', '🙏', '💪', '🤝', '🫡', '🤣', '😅', '😍', '😎', '🤩', '🥳', '🤔', '🙄', '😴', '🤯', '🥶', '😱', '🤡', '💀', '💩', '🤮', '👀', '🧂', '🍿', '🍻', '⚽', '🥅', '🎮', '🏆', '🥇', '👑', '💯', '🚀', '🎯', '💔', '🧢', '🤫'];
+const RX_OK = new Set([...RX_QUICK, ...RX_MORE]);
+let rxPop = null, rxHold = null, rxSkipClick = false;
+const rxList = key => Object.entries(S.reactions || {}).filter(([uid, r]) => S.users[uid] && RX_OK.has(r[key])).map(([uid, r]) => ({ u: S.users[uid], e: r[key] }));
+const rxMine = key => S.reactions?.[myUid()]?.[key] || null;
+function rxBar(key, cls = '') {
+  if (!S.reactions) return '';
+  const list = rxList(key), n = {};
+  for (const x of list) n[x.e] = (n[x.e] || 0) + 1;
+  const top = Object.keys(n).sort((a, b) => n[b] - n[a]);
+  const pop = rxBar.fresh === key ? ' pop' : '';
+  return `<div class="rx ${cls}">${list.length ? `<button type="button" class="rx-pill${rxMine(key) ? ' mine' : ''}${pop}" data-rxwho="${esc(key)}" aria-label="${list.length} ${list.length === 1 ? 'Reaktion' : 'Reaktionen'} ansehen"><span>${top.slice(0, 4).join('')}</span><b>${list.length}</b></button>` : ''}<button type="button" class="rx-add" data-rxadd="${esc(key)}" aria-label="Mit Emoji reagieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11a8.5 8.5 0 1 1-7.5-7.5M8.5 14.5s1.2 2 3.5 2 3.5-2 3.5-2M9 9.8v.1M15 9.8v.1M19 2.5v6M16 5.5h6"/></svg></button></div>`;
+}
+function rxClose() { rxPop?.remove(); rxPop = null; }
+function rxOpen(key, anchor) {
+  rxClose(); closeModal();
+  if (!myUid()) return toast('Zum Reagieren bitte erst anmelden (unter Profil).', 'err');
+  const mine = rxMine(key), r = anchor.getBoundingClientRect();
+  const btn = e => `<button type="button" data-e="${e}" class="${e === mine ? 'on' : ''}" aria-pressed="${e === mine}">${e}</button>`;
+  const el = document.createElement('div');
+  el.className = 'rx-pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Emoji auswählen');
+  el.innerHTML = `<div class="rx-quick">${RX_QUICK.map(btn).join('')}<button type="button" class="rx-plus" aria-label="Mehr Emojis">＋</button></div><div class="rx-more" hidden>${RX_MORE.map(btn).join('')}</div>`;
+  document.body.appendChild(el); rxPop = el;
+  const place = () => {
+    const w = el.offsetWidth, h = el.offsetHeight, top = r.top - h - 8;
+    el.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+    el.style.top = Math.max(8, Math.min(innerHeight - h - 8, top >= 64 ? top : r.bottom + 8)) + 'px';
+  };
+  place();
+  el.onclick = ev => {
+    if (ev.target.closest('.rx-plus')) { el.querySelector('.rx-more').hidden = false; ev.target.closest('.rx-plus').remove(); return place(); }
+    const b = ev.target.closest('[data-e]'); if (b) { rxClose(); rxSet(key, b.dataset.e === mine ? null : b.dataset.e); }
+  };
+}
+async function rxSet(key, emoji) {
+  rxBar.fresh = emoji ? key : null;
+  setTimeout(() => { rxBar.fresh = null; }, 600);
+  await run(() => db.setReaction(myUid(), key, emoji));
+}
+function rxWho(key) {
+  const me = myUid(), list = rxList(key).sort((a, b) => (b.u.id === me) - (a.u.id === me) || dname(a.u).localeCompare(dname(b.u)));
+  showModal(`<h2>Reaktionen</h2><div class="rank">${list.map(({ u, e }) => u.id === me
+    ? `<button type="button" class="rank-row rx-me">${avatar(u, 'sm')}<span class="nm">${esc(dname(u))}<small>Antippen zum Entfernen</small></span><span class="rx-e">${e}</span></button>`
+    : `<a class="rank-row" href="#/spieler/${u.id}">${avatar(u, 'sm')}<span class="nm">${esc(dname(u))}</span><span class="rx-e">${e}</span></a>`).join('')}</div>`,
+  root => { const b = root.querySelector('.rx-me'); if (b) b.onclick = () => { closeModal(); rxSet(key, null); }; });
+}
+// Antippen des Smileys oder langes Drücken auf die Antwort öffnet die Auswahl
+document.addEventListener('pointerdown', e => {
+  rxSkipClick = false;
+  if (rxPop && !rxPop.contains(e.target)) { rxClose(); }
+  clearTimeout(rxHold?.t); rxHold = null;
+  const box = e.target.closest('[data-rx]');
+  if (!box || !S.reactions || e.button || e.target.closest('.rx')) return;
+  rxHold = { x: e.clientX, y: e.clientY, t: setTimeout(() => { rxHold = null; rxSkipClick = true; navigator.vibrate?.(12); rxOpen(box.dataset.rx, box); }, 450) };
+});
+const rxCancel = () => { clearTimeout(rxHold?.t); rxHold = null; };
+document.addEventListener('pointermove', e => { if (rxHold && Math.hypot(e.clientX - rxHold.x, e.clientY - rxHold.y) > 10) rxCancel(); });
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, rxCancel);
+document.addEventListener('contextmenu', e => { if (S.reactions && e.pointerType !== 'mouse' && e.target.closest('[data-rx]')) e.preventDefault(); });
+document.addEventListener('dragstart', e => { if (e.target.closest?.('[data-rx]')) rxCancel(); });
+document.addEventListener('click', e => {
+  if (rxSkipClick) { rxSkipClick = false; if (!rxPop?.contains(e.target)) { e.preventDefault(); e.stopPropagation(); return; } }
+  const add = e.target.closest('[data-rxadd]'), who = e.target.closest('[data-rxwho]');
+  if (add) rxOpen(add.dataset.rxadd, add); else if (who) rxWho(who.dataset.rxwho);
+}, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') rxClose(); });
+window.addEventListener('scroll', rxClose, { passive: true });
+window.addEventListener('hashchange', rxClose);
 
 // ---------------------------------------------------------------- Hall of Fame
 function hallOfFameHTML() {
@@ -2036,7 +2108,7 @@ document.addEventListener('click', e => {
 
 render();
 initDB(
-  data => { S.users = data.users; S.tournaments = data.tournaments; S.lecup = data.lecup || null; S.ff = data.ff || null; S.bets = data.bets || []; S.error = data.error || null; S.ready = true; render(false); },
+  data => { S.users = data.users; S.tournaments = data.tournaments; S.lecup = data.lecup || null; S.ff = data.ff || null; S.bets = data.bets || []; S.reactions = data.reactions || null; S.error = data.error || null; S.ready = true; render(false); },
   me => { S.me = me; S.authReady = true; render(false); }
 ).catch(e => { S.ready = true; S.error = 'Datenbank konnte nicht geladen werden: ' + errMsg(e); render(); });
 if (DEMO) window.__celebrate = (tid, before) => celebrate(S.tournaments.find(x => x.id === tid), before);   // nur Demo: Siegerehrung testen

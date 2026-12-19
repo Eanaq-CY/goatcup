@@ -63,5 +63,14 @@ service cloud.firestore {
         && request.resource.data.odds is number && request.resource.data.odds >= 1 && request.resource.data.odds <= 50;
       allow delete: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
     }
+
+    // Emoji-Reaktionen (Le Cup): ein Dokument pro Spieler, jeder darf lesen, jeder schreibt nur sein eigenes
+    match /reactions/{uid} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['r', 'at'])
+        && request.resource.data.r is map && request.resource.data.r.size() <= 3000;
+      allow delete: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+    }
   }
 }
