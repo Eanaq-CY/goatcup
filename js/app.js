@@ -983,18 +983,18 @@ function lcView(I, qid) {
   let h = `<div class="page-head lc-head"><a class="btn sm ghost" href="#/lecup">← Alle Interviews</a>${ed ? `<div class="lc-head-b">
     <button class="btn sm ghost" id="lc-follow" title="Neues Interview mit denselben Fragen, das sich auf dieses bezieht">↪ Folge-Interview</button>
     <button class="btn sm" id="lc-edit">✏️ Bearbeiten</button></div>` : ''}</div>`;
-  h += `<div class="lc-hero"><div class="lc-hero-k">Das Interview${lcDate(I) ? ` · ${lcDate(I)}` : ''}</div><h2>${esc(lcTitle(I))}</h2>${I.intro ? `<p>${esc(I.intro)}</p>` : ''}
+  h += `<div class="lc-hero${S.reactions ? ' rxon' : ''}" ${S.reactions ? `data-rx="${I.id}"` : ''}><div class="lc-hero-k">Das Interview${lcDate(I) ? ` · ${lcDate(I)}` : ''}</div><h2>${esc(lcTitle(I))}</h2>${I.intro ? `<p>${esc(I.intro)}</p>` : ''}
     <small>${lcStats(I)}${I.updatedAt ? ` · aktualisiert ${fmtDate(I.updatedAt)}` : ''}</small>
     ${ref ? `<a class="lc-ref" href="#/lecup/${ref.id}"><span>↩ Bezug auf</span><b>${esc(lcTitle(ref))}</b><small>${lcDate(ref)}</small></a>` : ''}
-    ${reps.length ? `<div class="lc-by">🎙️ ${reps.map(u => `<a href="#/spieler/${u.id}">${avatar(u, 'xs')}${esc(dname(u))}</a>`).join('')}<span>${LC_ROLE}</span></div>` : ''}${rxBar(I.id, 'hero')}</div>`;
+    ${reps.length ? `<div class="lc-by">🎙️ ${reps.map(u => `<a href="#/spieler/${u.id}">${avatar(u, 'xs')}${esc(dname(u))}</a>`).join('')}<span>${LC_ROLE}</span></div>` : ''}${rxBar(I.id)}</div>`;
   if (!qs.length) h += empty('Dieses Interview hat noch keine Fragen.');
   h += qs.map((q, n) => {
     const g = lcGoatAns(I, q), list = lcRest(I, q), r = lcFindQ(q.ref);
     return `<section class="lc-qcard" id="lcq-${q.id}">
       ${r ? `<a class="lc-qref" href="#/lecup/${r.I.id}/${r.q.id}"><span>↩ Bezug auf F${r.n} aus „${esc(lcTitle(r.I))}“</span><q>${esc(r.q.q)}</q></a>` : ''}
       <h3><span class="lc-num">F${n + 1}</span>${esc(q.q)}</h3>
-      ${g ? `<div class="lc-ab goat" data-rx="${I.id}:${q.id}:${g.u.id}">${lcGoatHTML(g, lcPrev(q.ref, g.u.id))}${rxBar(`${I.id}:${q.id}:${g.u.id}`)}</div>` : ''}
-      ${list.length ? `<div class="rank lc-rows">${list.map(({ u, a }) => `<div class="lc-ab" data-rx="${I.id}:${q.id}:${u.id}"><a class="rank-row lc-row" href="#/spieler/${u.id}">${avatar(u, 'sm')}<span class="lc-who">${esc(dname(u))}</span><span class="lc-txt">${esc(a)}${lcPrev(q.ref, u.id)}</span></a>${rxBar(`${I.id}:${q.id}:${u.id}`)}</div>`).join('')}</div>`
+      ${g ? `<div class="lc-ab goat${S.reactions ? ' rxon' : ''}" data-rx="${I.id}:${q.id}:${g.u.id}">${lcGoatHTML(g, lcPrev(q.ref, g.u.id))}${rxBar(`${I.id}:${q.id}:${g.u.id}`)}</div>` : ''}
+      ${list.length ? `<div class="rank lc-rows${S.reactions ? ' rxon' : ''}">${list.map(({ u, a }) => `<div class="lc-ab" data-rx="${I.id}:${q.id}:${u.id}"><a class="rank-row lc-row" href="#/spieler/${u.id}">${avatar(u, 'sm')}<span class="lc-who">${esc(dname(u))}</span><span class="lc-txt">${esc(a)}${lcPrev(q.ref, u.id)}</span></a>${rxBar(`${I.id}:${q.id}:${u.id}`)}</div>`).join('')}</div>`
         : g ? '' : '<p class="hint">Noch keine Antworten.</p>'}</section>`;
   }).join('');
   if (later.length) h += section('↪ Spätere Interviews mit Bezug hierauf', `<div class="lc-list">${later.map(lcItemHTML).join('')}</div>`);
@@ -1101,18 +1101,20 @@ function lcEditor() {
 // ---------------------------------------------------------------- Emoji-Reaktionen (wie in Instagram-Nachrichten)
 // Schlüssel: „<Interview>“ für das ganze Interview, „<Interview>:<Frage>:<Spieler>“ für eine Antwort. Pro Person ein Emoji je Schlüssel.
 const RX_QUICK = ['❤️', '😂', '😮', '😢', '😡', '🔥', '🐐'];
-const RX_MORE = ['👍', '👎', '👏', '🙌', '🙏', '💪', '🤝', '🫡', '🤣', '😅', '😍', '😎', '🤩', '🥳', '🤔', '🙄', '😴', '🤯', '🥶', '😱', '🤡', '💀', '💩', '🤮', '👀', '🧂', '🍿', '🍻', '⚽', '🥅', '🎮', '🏆', '🥇', '👑', '💯', '🚀', '🎯', '💔', '🧢', '🤫'];
-const RX_OK = new Set([...RX_QUICK, ...RX_MORE]);
+// Gültig ist jedes einzelne Emoji (auch Hauttöne, Flaggen, Kombinationen) – alles andere aus der Datenbank wird ignoriert
+const RX_RE = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3)(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic}|[\u{E0020}-\u{E007F}])*$/u;
+const rxOk = e => typeof e === 'string' && e.length <= 40 && RX_RE.test(e);
+const rxSplit = t => globalThis.Intl?.Segmenter ? [...new Intl.Segmenter().segment(t)].map(x => x.segment) : [t.trim()];
 let rxPop = null, rxHold = null, rxSkipClick = false;
-const rxList = key => Object.entries(S.reactions || {}).filter(([uid, r]) => S.users[uid] && RX_OK.has(r[key])).map(([uid, r]) => ({ u: S.users[uid], e: r[key] }));
+const rxList = key => Object.entries(S.reactions || {}).filter(([uid, r]) => S.users[uid] && rxOk(r[key])).map(([uid, r]) => ({ u: S.users[uid], e: r[key] }));
 const rxMine = key => S.reactions?.[myUid()]?.[key] || null;
 function rxBar(key, cls = '') {
   if (!S.reactions) return '';
   const list = rxList(key), n = {};
   for (const x of list) n[x.e] = (n[x.e] || 0) + 1;
-  const top = Object.keys(n).sort((a, b) => n[b] - n[a]);
-  const pop = rxBar.fresh === key ? ' pop' : '';
-  return `<div class="rx ${cls}">${list.length ? `<button type="button" class="rx-pill${rxMine(key) ? ' mine' : ''}${pop}" data-rxwho="${esc(key)}" aria-label="${list.length} ${list.length === 1 ? 'Reaktion' : 'Reaktionen'} ansehen"><span>${top.slice(0, 4).join('')}</span><b>${list.length}</b></button>` : ''}<button type="button" class="rx-add" data-rxadd="${esc(key)}" aria-label="Mit Emoji reagieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11a8.5 8.5 0 1 1-7.5-7.5M8.5 14.5s1.2 2 3.5 2 3.5-2 3.5-2M9 9.8v.1M15 9.8v.1M19 2.5v6M16 5.5h6"/></svg></button></div>`;
+  const top = Object.keys(n).sort((a, b) => n[b] - n[a]), shown = top.slice(0, 6);
+  const pill = !list.length ? '' : `<button type="button" class="rx-pill${rxMine(key) ? ' mine' : ''}${rxBar.fresh === key ? ' pop' : ''}" data-rxwho="${esc(key)}" aria-label="${list.length} ${list.length === 1 ? 'Reaktion' : 'Reaktionen'} ansehen">${shown.map(e => `<span>${e}${n[e] > 1 ? `<b>${n[e]}</b>` : ''}</span>`).join('')}${top.length > shown.length ? `<b>+${top.length - shown.length}</b>` : ''}</button>`;
+  return `<div class="rx ${cls}${list.length ? ' has' : ''}">${pill}<button type="button" class="rx-add" data-rxadd="${esc(key)}" aria-label="Mit Emoji reagieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11a8.5 8.5 0 1 1-7.5-7.5M8.5 14.5s1.2 2 3.5 2 3.5-2 3.5-2M9 9.8v.1M15 9.8v.1M19 2.5v6M16 5.5h6"/></svg></button></div>`;
 }
 function rxClose() { rxPop?.remove(); rxPop = null; }
 function rxOpen(key, anchor) {
@@ -1122,7 +1124,7 @@ function rxOpen(key, anchor) {
   const btn = e => `<button type="button" data-e="${e}" class="${e === mine ? 'on' : ''}" aria-pressed="${e === mine}">${e}</button>`;
   const el = document.createElement('div');
   el.className = 'rx-pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Emoji auswählen');
-  el.innerHTML = `<div class="rx-quick">${RX_QUICK.map(btn).join('')}<button type="button" class="rx-plus" aria-label="Mehr Emojis">＋</button></div><div class="rx-more" hidden>${RX_MORE.map(btn).join('')}</div>`;
+  el.innerHTML = `<div class="rx-quick">${RX_QUICK.map(btn).join('')}<button type="button" class="rx-plus" aria-label="Mehr Emojis">＋</button></div>`;
   document.body.appendChild(el); rxPop = el;
   const place = () => {
     const w = el.offsetWidth, h = el.offsetHeight, top = r.top - h - 8;
@@ -1131,9 +1133,26 @@ function rxOpen(key, anchor) {
   };
   place();
   el.onclick = ev => {
-    if (ev.target.closest('.rx-plus')) { el.querySelector('.rx-more').hidden = false; ev.target.closest('.rx-plus').remove(); return place(); }
+    if (ev.target.closest('.rx-plus')) { rxClose(); return rxAll(key); }
     const b = ev.target.closest('[data-e]'); if (b) { rxClose(); rxSet(key, b.dataset.e === mine ? null : b.dataset.e); }
   };
+}
+// Volle Auswahl: alle Emojis nach Kategorien; über das Feld geht auch die Emoji-Tastatur des Handys (z. B. für Hauttöne)
+async function rxAll(key) {
+  let cats;
+  try { ({ EMOJIS: cats } = await import('./emojis.js')); } catch { return toast('Emojis konnten nicht geladen werden.', 'err'); }
+  const mine = rxMine(key), pick = e => { closeModal(); rxSet(key, e === mine ? null : e); };
+  showModal(`<div class="rx-all"><input class="rx-kb" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Oder Emoji-Tastatur benutzen …" aria-label="Emoji über die Tastatur eingeben">
+    <div class="rx-scroll">${cats.map((c, i) => `<section data-c="${i}"><h3>${esc(c.name)}</h3><div class="rx-grid">${c.list.map(e => `<button type="button" data-e="${e}"${e === mine ? ' class="on"' : ''}>${e}</button>`).join('')}</div></section>`).join('')}</div>
+    <div class="rx-tabs">${cats.map((c, i) => `<button type="button" data-t="${i}" aria-label="${esc(c.name)}">${c.icon}</button>`).join('')}</div></div>`, root => {
+    const box = root.querySelector('.rx-scroll'), secs = [...box.children], tabs = [...root.querySelectorAll('[data-t]')];
+    const mark = () => { let k = 0; secs.forEach((x, i) => { if (x.offsetTop - box.offsetTop <= box.scrollTop + 20) k = i; }); tabs.forEach((t, i) => t.classList.toggle('on', i === k)); };
+    box.onscroll = mark; mark();
+    tabs.forEach((t, i) => { t.onclick = () => { box.scrollTop = secs[i].offsetTop - box.offsetTop; }; });
+    box.onclick = ev => { const b = ev.target.closest('[data-e]'); if (b) pick(b.dataset.e); };
+    const kb = root.querySelector('.rx-kb');
+    kb.oninput = ev => { if (ev.isComposing) return; const e = rxSplit(kb.value).find(rxOk); if (e) pick(e); else if (kb.value.trim()) { kb.value = ''; toast('Bitte ein Emoji eingeben.', 'err'); } };
+  });
 }
 async function rxSet(key, emoji) {
   rxBar.fresh = emoji ? key : null;

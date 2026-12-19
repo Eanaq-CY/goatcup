@@ -1441,16 +1441,28 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 @media (hover: none) { [data-rx] { -webkit-user-select: none; user-select: none; } }
 .lc-ab.goat { margin: 0 0 10px; }
 .lc-ab.goat .lc-goat { margin: 0; }
-.rx { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 10px 8px; margin-top: -4px; }
-.lc-ab.goat .rx { margin-top: 0; padding: 6px 10px 0; }
-.rx.hero { justify-content: flex-start; margin-top: 12px; padding: 0; }
+/* jede Antwort als eigener Post, die Reaktionen sitzen wie bei Instagram auf der Unterkante */
+.lc-rows.rxon { background: none; border: 0; border-radius: 0; overflow: visible; display: flex; flex-direction: column; gap: 8px; }
+.rxon .lc-ab { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+.lc-ab, .lc-hero.rxon { position: relative; }
+.rxon .lc-row, .lc-ab.rxon .lc-row { padding-right: 48px; min-height: 52px; }
+.lc-ab.rxon .lc-row { padding-right: 56px; }
+.lc-ab:has(.rx.has) { margin-bottom: 16px; }
+.lc-ab:has(.rx.has) .lc-row { padding-bottom: 20px; }
+.lc-hero.rxon { padding-bottom: 42px; }
+.lc-hero:has(.rx.has) { margin-bottom: 30px; }
 .rx button { font-family: inherit; color: var(--text); cursor: pointer; }
-.rx-pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border-radius: 99px; background: var(--card2); border: 1px solid var(--line2); font-size: 15px; }
-.rx-pill b { font-size: 12.5px; color: var(--muted); }
-.rx-pill.mine { border-color: var(--gold); background: rgba(var(--accent-rgb), .12); }
-.rx-pill.mine b { color: var(--gold); }
+.rx-pill { position: absolute; left: 14px; bottom: -15px; z-index: 3; display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 9px; border-radius: 99px; background: var(--card2); border: 2px solid var(--bg); box-shadow: 0 0 0 1px var(--line2); font-size: 15px; line-height: 1; white-space: nowrap; }
+.rx-pill::after { content: ''; position: absolute; inset: -9px -6px; }
+.rx-pill span { display: inline-flex; align-items: center; gap: 3px; }
+.rx-pill b { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.rx-pill.mine { box-shadow: 0 0 0 1px var(--gold); }
+.rx-pill.mine b { color: var(--text); }
 .rx-pill.pop { animation: rxPop .35s cubic-bezier(.2, 1.5, .4, 1); }
-.rx-add { width: 36px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 99px; background: none; }
+.rx-add { position: absolute; right: 4px; bottom: 4px; z-index: 3; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 99px; background: none; }
+.lc-ab.goat .rx-add { right: 34px; }
+.lc-ab.goat.rxon .lc-row { padding-right: 78px; }
+.lc-ab.goat .rx-add svg { stroke: #cfe3f7; }
 .rx-add svg { width: 21px; height: 21px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @media (hover: hover) { .rx-add:hover { background: var(--card2); } .rx-add:hover svg { stroke: var(--text); } }
 .rx-pop { position: fixed; z-index: 60; max-width: calc(100vw - 16px); padding: 6px; border-radius: 26px; background: var(--card2); border: 1px solid var(--line2); box-shadow: 0 10px 36px rgba(0, 0, 0, .6); animation: rxIn .16s ease-out; }
@@ -1460,9 +1472,19 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 @media (hover: hover) { .rx-pop button:hover { transform: scale(1.15); } }
 .rx-pop button.on { background: rgba(var(--accent-rgb), .22); }
 .rx-pop .rx-plus { font-size: 20px; color: var(--muted); }
-.rx-more { display: grid; grid-template-columns: repeat(7, 42px); justify-content: center; max-height: 218px; overflow-y: auto; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line2); }
-.rx-more[hidden] { display: none; }
-@media (max-width: 370px) { .rx-pop button { width: 36px; height: 40px; } .rx-more { grid-template-columns: repeat(7, 36px); } }
+@media (max-width: 370px) { .rx-pop button { width: 36px; height: 40px; } }
+.rx-all { display: flex; flex-direction: column; height: min(62vh, 520px); }
+.rx-kb { margin: 0 44px 8px 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: 16px; outline: none; }
+.rx-kb:focus { border-color: var(--gold); }
+.rx-scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.rx-scroll h3 { margin: 10px 0 4px; font-size: 12.5px; color: var(--muted); }
+.rx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); }
+.rx-grid button { height: 44px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text); font-size: 27px; line-height: 1; cursor: pointer; }
+.rx-grid button:active, .rx-grid button.on { background: rgba(var(--accent-rgb), .2); }
+@media (hover: hover) { .rx-grid button:hover { background: var(--card2); } }
+.rx-tabs { display: flex; padding-top: 8px; border-top: 1px solid var(--line); }
+.rx-tabs button { flex: 1; min-width: 0; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; font-size: 19px; opacity: .5; cursor: pointer; }
+.rx-tabs button.on { opacity: 1; background: var(--card2); }
 .rx-me { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .rx-e { font-size: 24px; }
 @keyframes rxIn { from { opacity: 0; transform: scale(.9); } }
