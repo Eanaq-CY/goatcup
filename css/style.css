@@ -1436,6 +1436,12 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 @keyframes lcFlash { 0%, 40% { box-shadow: 0 0 0 2px var(--gold); border-radius: var(--r); } 100% { box-shadow: 0 0 0 2px transparent; } }
 @media (prefers-reduced-motion: reduce) { .lc-flash { animation: none; } }
 /* Emoji-Reaktionen */
+.rx-wrap { position: relative; }
+.rx-wrap:has(.rx.has) { margin-bottom: 12px; }
+.rx-wrap:has(.rx.has) .lc-item { padding-bottom: 18px; }
+.rx-wrap:has(.lc-hero-link) { margin-bottom: 16px; }
+.rx-wrap:has(.lc-hero-link):has(.rx.has) { margin-bottom: 28px; }
+.rx-wrap .lc-hero-link { margin-bottom: 0; }
 .lc-ab + .lc-ab { border-top: 1px solid var(--line); }
 [data-rx] { -webkit-touch-callout: none; }
 @media (hover: none) { [data-rx] { -webkit-user-select: none; user-select: none; } }
@@ -1490,3 +1496,5 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 @keyframes rxIn { from { opacity: 0; transform: scale(.9); } }
 @keyframes rxPop { from { transform: scale(.6); } }
 @media (prefers-reduced-motion: reduce) { .rx-pop, .rx-pill.pop { animation: none; } }
+.rx.sm .rx-pill { height: 24px; bottom: -13px; padding: 0 7px; gap: 5px; font-size: 13px; }
+.rx.sm .rx-pill b { font-size: 10.5px; }

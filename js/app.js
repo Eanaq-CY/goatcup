@@ -952,8 +952,10 @@ const LC = { edit: false, draft: null, open: new Set(), scrolled: null };
 window.addEventListener('hashchange', () => { LC.scrolled = null; });
 const lcNewQ = () => ({ id: B.newId(), q: '', answers: {} });
 const lcRefTag = I => { const r = lcById(I.refId); return r ? `<span class="lc-tag">↩ Bezug auf „${esc(lcTitle(r))}“</span>` : ''; };
-const lcItemHTML = I => `<a class="lc-item" href="#/lecup/${I.id}"><span class="lc-item-d">${lcDate(I) || '–'}</span><span class="lc-item-m"><b>${esc(lcTitle(I))}</b>
-  <small>${lcStats(I)}</small>${lcRefTag(I)}</span><span class="lc-item-go">›</span></a>`;
+// Übersicht: Reaktionen klein auf der Unterkante, reagieren per langem Drücken
+const rxWrap = (key, html) => `<div class="rx-wrap" data-rx="${esc(key)}">${html}${rxBar(key, 'sm', false)}</div>`;
+const lcItemHTML = I => rxWrap(I.id, `<a class="lc-item" href="#/lecup/${I.id}"><span class="lc-item-d">${lcDate(I) || '–'}</span><span class="lc-item-m"><b>${esc(lcTitle(I))}</b>
+  <small>${lcStats(I)}</small>${lcRefTag(I)}</span><span class="lc-item-go">›</span></a>`);
 
 function pageLeCup(arg) {
   if (LC.edit && canEditLeCup()) return lcEditor();
@@ -965,9 +967,9 @@ function pageLeCup(arg) {
     h += empty('<div class="big">🎙️</div>Noch kein Interview veröffentlicht.', ed ? '<button class="btn" id="lc-new2">Interview anlegen</button>' : '');
   } else {
     const [top, ...rest] = all;
-    h += `<a class="lc-hero lc-hero-link" href="#/lecup/${top.id}"><div class="lc-hero-k">Neuestes Interview${lcDate(top) ? ` · ${lcDate(top)}` : ''}</div>
+    h += rxWrap(top.id, `<a class="lc-hero lc-hero-link" href="#/lecup/${top.id}"><div class="lc-hero-k">Neuestes Interview${lcDate(top) ? ` · ${lcDate(top)}` : ''}</div>
       <h2>${esc(lcTitle(top))}</h2>${top.intro ? `<p class="lc-clamp">${esc(top.intro)}</p>` : ''}
-      <small>${lcStats(top)}</small>${lcRefTag(top)}<span class="lc-read">Interview lesen ›</span></a>`;
+      <small>${lcStats(top)}</small>${lcRefTag(top)}<span class="lc-read">Interview lesen ›</span></a>`);
     if (rest.length) h += section(`Frühere Interviews <small class="lc-cnt">${rest.length}</small>`, `<div class="lc-list">${rest.map(lcItemHTML).join('')}</div>`);
   }
   return { html: h, mount() {
@@ -1108,13 +1110,13 @@ const rxSplit = t => globalThis.Intl?.Segmenter ? [...new Intl.Segmenter().segme
 let rxPop = null, rxHold = null, rxSkipClick = false;
 const rxList = key => Object.entries(S.reactions || {}).filter(([uid, r]) => S.users[uid] && rxOk(r[key])).map(([uid, r]) => ({ u: S.users[uid], e: r[key] }));
 const rxMine = key => S.reactions?.[myUid()]?.[key] || null;
-function rxBar(key, cls = '') {
+function rxBar(key, cls = '', add = true) {
   if (!S.reactions) return '';
   const list = rxList(key), n = {};
   for (const x of list) n[x.e] = (n[x.e] || 0) + 1;
   const top = Object.keys(n).sort((a, b) => n[b] - n[a]), shown = top.slice(0, 6);
   const pill = !list.length ? '' : `<button type="button" class="rx-pill${rxMine(key) ? ' mine' : ''}${rxBar.fresh === key ? ' pop' : ''}" data-rxwho="${esc(key)}" aria-label="${list.length} ${list.length === 1 ? 'Reaktion' : 'Reaktionen'} ansehen">${shown.map(e => `<span>${e}${n[e] > 1 ? `<b>${n[e]}</b>` : ''}</span>`).join('')}${top.length > shown.length ? `<b>+${top.length - shown.length}</b>` : ''}</button>`;
-  return `<div class="rx ${cls}${list.length ? ' has' : ''}">${pill}<button type="button" class="rx-add" data-rxadd="${esc(key)}" aria-label="Mit Emoji reagieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11a8.5 8.5 0 1 1-7.5-7.5M8.5 14.5s1.2 2 3.5 2 3.5-2 3.5-2M9 9.8v.1M15 9.8v.1M19 2.5v6M16 5.5h6"/></svg></button></div>`;
+  return `<div class="rx ${cls}${list.length ? ' has' : ''}">${pill}${!add ? '' : `<button type="button" class="rx-add" data-rxadd="${esc(key)}" aria-label="Mit Emoji reagieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11a8.5 8.5 0 1 1-7.5-7.5M8.5 14.5s1.2 2 3.5 2 3.5-2 3.5-2M9 9.8v.1M15 9.8v.1M19 2.5v6M16 5.5h6"/></svg></button>`}</div>`;
 }
 function rxClose() { rxPop?.remove(); rxPop = null; }
 function rxOpen(key, anchor) {
