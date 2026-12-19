@@ -1478,6 +1478,11 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 @media (hover: hover) { .rx-pop button:hover { transform: scale(1.15); } }
 .rx-pop button.on { background: rgba(var(--accent-rgb), .22); }
 .rx-pop .rx-plus { font-size: 20px; color: var(--muted); }
+/* volle Auswahl: nur sichtbare Kategorien zeichnen und kein Weichzeichner dahinter, sonst ruckelt es auf dem Handy */
+#modal:has(.rx-all) .modal-bg { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(0, 0, 0, .78); }
+.rx-scroll section { content-visibility: auto; contain-intrinsic-size: auto calc(var(--n) / 8 * 44px + 40px); }
+.rx-found { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.rx-found[hidden], .rx-scroll[hidden], .rx-tabs[hidden] { display: none; }
 @media (max-width: 370px) { .rx-pop button { width: 36px; height: 40px; } }
 .rx-all { display: flex; flex-direction: column; height: min(62vh, 520px); }
 .rx-kb { margin: 0 44px 8px 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: 16px; outline: none; }

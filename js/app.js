@@ -1141,19 +1141,38 @@ function rxOpen(key, anchor) {
 }
 // Volle Auswahl: alle Emojis nach Kategorien; über das Feld geht auch die Emoji-Tastatur des Handys (z. B. für Hauttöne)
 async function rxAll(key) {
-  let cats;
-  try { ({ EMOJIS: cats } = await import('./emojis.js')); } catch { return toast('Emojis konnten nicht geladen werden.', 'err'); }
+  let cats, searchEmojis;
+  try { [{ EMOJIS: cats }, { searchEmojis }] = await Promise.all([import('./emojis.js?v=2'), import('./emoji-suche.js?v=2')]); } catch { return toast('Emojis konnten nicht geladen werden.', 'err'); }
   const mine = rxMine(key), pick = e => { closeModal(); rxSet(key, e === mine ? null : e); };
-  showModal(`<div class="rx-all"><input class="rx-kb" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Oder Emoji-Tastatur benutzen …" aria-label="Emoji über die Tastatur eingeben">
-    <div class="rx-scroll">${cats.map((c, i) => `<section data-c="${i}"><h3>${esc(c.name)}</h3><div class="rx-grid">${c.list.map(e => `<button type="button" data-e="${e}"${e === mine ? ' class="on"' : ''}>${e}</button>`).join('')}</div></section>`).join('')}</div>
+  showModal(`<div class="rx-all"><input class="rx-kb" type="text" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="🔍 Emoji suchen, z. B. Pokal" aria-label="Emoji suchen">
+    <div class="rx-scroll">${cats.map((c, i) => `<section data-c="${i}" style="--n:${c.list.length}"><h3>${esc(c.name)}</h3><div class="rx-grid">${c.list.map(e => `<button type="button" data-e="${e}"${e === mine ? ' class="on"' : ''}>${e}</button>`).join('')}</div></section>`).join('')}</div>
+    <div class="rx-found" hidden></div>
     <div class="rx-tabs">${cats.map((c, i) => `<button type="button" data-t="${i}" aria-label="${esc(c.name)}">${c.icon}</button>`).join('')}</div></div>`, root => {
     const box = root.querySelector('.rx-scroll'), secs = [...box.children], tabs = [...root.querySelectorAll('[data-t]')];
     const mark = () => { let k = 0; secs.forEach((x, i) => { if (x.offsetTop - box.offsetTop <= box.scrollTop + 20) k = i; }); tabs.forEach((t, i) => t.classList.toggle('on', i === k)); };
     box.onscroll = mark; mark();
-    tabs.forEach((t, i) => { t.onclick = () => { box.scrollTop = secs[i].offsetTop - box.offsetTop; }; });
+    tabs.forEach((t, i) => { t.onclick = () => { const go = n => { box.scrollTop += secs[i].getBoundingClientRect().top - box.getBoundingClientRect().top; if (n) requestAnimationFrame(() => go(n - 1)); }; go(3); }; });
     box.onclick = ev => { const b = ev.target.closest('[data-e]'); if (b) pick(b.dataset.e); };
-    const kb = root.querySelector('.rx-kb');
-    kb.oninput = ev => { if (ev.isComposing) return; const e = rxSplit(kb.value).find(rxOk); if (e) pick(e); else if (kb.value.trim()) { kb.value = ''; toast('Bitte ein Emoji eingeben.', 'err'); } };
+    // Suche: Text filtert die Liste, ein Emoji von der Handy-Tastatur wird direkt übernommen
+    const kb = root.querySelector('.rx-kb'), found = root.querySelector('.rx-found'), strip = root.querySelector('.rx-tabs');
+    found.onclick = box.onclick;
+    kb.oninput = () => {
+      const t = kb.value.trim(), e = t && rxSplit(t).find(x => rxOk(x));
+      if (e) { kb.blur(); return pick(e); }
+      box.hidden = strip.hidden = !!t; found.hidden = !t;
+      if (!t) return;
+      const hits = searchEmojis(cats, t);
+      found.innerHTML = hits.length ? `<div class="rx-grid">${hits.map(x => `<button type="button" data-e="${x}"${x === mine ? ' class="on"' : ''}>${x}</button>`).join('')}</div>` : `<p class="hint">Kein Emoji zu „${esc(t)}“ gefunden.</p>`;
+      found.scrollTop = 0;
+    };
+    // Handy-Tastatur offen: Auswahl in den sichtbaren Bereich darüber legen
+    const vv = window.visualViewport, card = root.querySelector('.modal-card'), wrap = root.querySelector('.rx-all');
+    const fit = () => {
+      if (!document.body.contains(wrap)) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); return; }
+      const hid = Math.max(0, innerHeight - vv.height - vv.offsetTop), open = innerWidth < 640 && innerHeight - vv.height > 120;
+      card.style.bottom = open ? hid + 'px' : ''; wrap.style.height = open ? Math.max(170, vv.height - 70) + 'px' : '';
+    };
+    if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
   });
 }
 async function rxSet(key, emoji) {
