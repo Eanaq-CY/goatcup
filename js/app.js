@@ -1,9 +1,9 @@
-import { initDB, db, DEMO, errMsg } from './db.js?v=2';
+import { initDB, db, DEMO, errMsg } from './db.js?v=3';
 import * as B from './bracket.js';
-import { LI, liList, liHTML, liLoad, liPut, liData, liPrepare, liShift, liClean, liStage, liZoom } from './lecup-bilder.js?v=3';
+import { LI, liList, liHTML, liLoad, liPut, liData, liPrepare, liShift, liClean, liStage, liZoom } from './lecup-bilder.js?v=4';
 
 // ================================================================ State
-const S = { users: {}, tournaments: [], lecup: null, bets: [], reactions: null, me: null, ready: false, authReady: false, error: null };
+const S = { users: {}, tournaments: [], lecup: null, bets: [], reactions: null, comments: null, me: null, ready: false, authReady: false, error: null };
 let ST = {}; // berechnete Statistiken
 const app = document.getElementById('app');
 const modalEl = document.getElementById('modal');
@@ -922,7 +922,8 @@ const lcUsers = () => Object.values(S.users).filter(u => !u.deleted).sort((a, b)
 // Bilder: I.img (Einleitung), q.qimg (Frage), q.img[Spieler] (Antwort) – nur die Anordnung, die Bilddaten liegen einzeln in „lecupbilder“
 const lcImgs = (q, uid) => liList(q.img?.[uid]);
 const lcHas = (q, uid) => !!((q.answers?.[uid] || '').trim() || lcImgs(q, uid).length);
-const lcAllImgIds = I => [...liList(I?.img), ...(I?.questions || []).flatMap(q => [...liList(q.qimg), ...Object.values(q.img || {}).flatMap(liList)])].map(i => i.id);
+const lcImgItems = I => [...liList(I?.img), ...(I?.questions || []).flatMap(q => [...liList(q.qimg), ...Object.values(q.img || {}).flatMap(liList)])];
+const lcAllImgIds = I => [...(I?.cover?.id ? [I.cover] : []), ...liList(I?.slides), ...lcImgItems(I)].map(i => i.id);
 const lcAns = (q, u) => ({ u, a: (q.answers?.[u.id] || '').trim(), img: lcImgs(q, u.id) });
 const lcAnswers = q => lcUsers().filter(u => lcHas(q, u.id)).map(u => lcAns(q, u));
 const lcPlayers = I => new Set(lcQs(I).flatMap(q => lcAnswers(q).map(x => x.u.id))).size;
@@ -976,7 +977,7 @@ function startTicker(data) {
 }
 
 // --- Seite „Le Cup“: Übersicht aller Interviews, einzelnes Interview, Editor für Admins / Jean-Remy Cornemuse
-const LC = { edit: false, draft: null, open: new Set(), scrolled: null };
+const LC = { edit: false, draft: null, open: new Set(), scrolled: null, set: false };
 window.addEventListener('hashchange', () => { LC.scrolled = null; });
 const lcNewQ = () => ({ id: B.newId(), q: '', answers: {} });
 const lcRefTag = I => { const r = lcById(I.refId); return r ? `<span class="lc-tag">↩ Bezug auf „${esc(lcTitle(r))}“</span>` : ''; };
@@ -985,39 +986,220 @@ const rxWrap = (key, html) => `<div class="rx-wrap" data-rx="${esc(key)}">${html
 const lcItemHTML = I => rxWrap(I.id, `<a class="lc-item" href="#/lecup/${I.id}"><span class="lc-item-d">${lcDate(I) || '–'}</span><span class="lc-item-m"><b>${esc(lcTitle(I))}</b>
   <small>${lcStats(I)}</small>${lcRefTag(I)}</span><span class="lc-item-go">›</span></a>`);
 
+// --- Le Cup im Instagram-Stil: Profilkopf, Feed oder Raster, Bilder zum Wischen, Likes, Kommentare
+// Likes sind Reaktionen mit ❤️ auf das Interview (Schlüssel = Interview-ID), Likes auf Kommentare haben den Schlüssel „c:<Kommentar>“.
+const IG = { view: 'feed', more: new Set(), pop: null };
+const igSvg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const IGI = {
+  heart: igSvg('<path d="M12 20.4 4.3 12.9a4.9 4.9 0 0 1 0-6.9 4.8 4.8 0 0 1 6.9 0l.8.8.8-.8a4.8 4.8 0 0 1 6.9 0 4.9 4.9 0 0 1 0 6.9z"/>'),
+  cmt: igSvg('<path d="M20.6 16.6A9 9 0 1 0 16.9 20.5L21.5 21.6z"/>'),
+  share: igSvg('<path d="M21.5 2.5 10.3 13.7M21.5 2.5l-7 19-4.2-7.8-7.8-4.2z"/>'),
+  smile: igSvg('<path d="M20.5 11a8.5 8.5 0 1 1-7.5-7.5M8.5 14.5s1.2 2 3.5 2 3.5-2 3.5-2M9 9.8v.1M15 9.8v.1M19 2.5v6M16 5.5h6"/>'),
+  grid: igSvg('<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>'),
+  feed: igSvg('<rect x="4" y="3.5" width="16" height="12" rx="2"/><path d="M4 19.5h16"/>'),
+  multi: igSvg('<rect x="7.5" y="7.5" width="13" height="13" rx="2"/><path d="M16.5 3.5h-11a2 2 0 0 0-2 2v11"/>'),
+  edit: igSvg('<path d="M4 20h4L19.5 8.5a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'),
+};
+const IG_FLAG = '<svg class="lc-flag" viewBox="0 0 3 2" role="img" aria-label="Frankreich"><path fill="#002654" d="M0 0h1v2H0z"/><path fill="#fff" d="M1 0h1v2H1z"/><path fill="#ce1126" d="M2 0h1v2H2z"/></svg>';
+const igAv = (cls = '') => `<span class="ig-av ${cls}" aria-hidden="true"><span>🎙️</span></span>`;
+const igComments = iid => (S.comments || []).filter(c => c.iid === iid && S.users[c.uid] && !S.users[c.uid].deleted && typeof c.t === 'string').sort((a, b) => (a.at || 0) - (b.at || 0));
+const igAgo = at => {
+  const s = (Date.now() - at) / 1000, d = Math.floor(s / 86400);
+  return s < 60 ? 'gerade eben' : s < 3600 ? `vor ${Math.floor(s / 60)} Min.` : s < 86400 ? `vor ${Math.floor(s / 3600)} Std.` : d < 7 ? `vor ${d} ${d === 1 ? 'Tag' : 'Tagen'}` : fmtDate(at);
+};
+const igLong = I => { const d = I.date ? new Date(I.date + 'T12:00') : I.createdAt ? new Date(I.createdAt) : null; return d ? d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; };
+const igText = t => esc(t).replace(/(^|\s)(@[^\s@]{1,30})/g, '$1<span class="ig-at">$2</span>');
+// Post-Bilder: eigens gewählte (I.slides), sonst die Bilder aus dem Interview
+
+// Folien eines Posts: längerer Text (z. B. Statements) wird zu Textfolien – weiß auf Schwarz, zum Wischen –, danach die Bilder
+const IG_PAGE = 520;
+function igTextSlides(text) {
+  const lines = String(text || '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return [];
+  const out = [], quote = lines[0].length <= 180 && lines.length > 1 ? lines.shift() : null;
+  let cur = [], size = 0;
+  const flush = () => { if (cur.length) out.push({ kind: 'txt', paras: cur }); cur = []; size = 0; };
+  for (const l of lines) {   // Satz für Satz auffüllen, ein Absatz darf auf der nächsten Folie weitergehen
+    let p = '';
+    for (const t of l.split(/(?<=[.!?…“"»])\s+/)) {
+      if (size + p.length + t.length > IG_PAGE && (p || cur.length)) { if (p) cur.push(p); p = ''; flush(); }
+      p = p ? p + ' ' + t : t;
+    }
+    cur.push(p); size += p.length + 45;
+  }
+  flush();
+  return [{ kind: 'cover', quote }, ...out];
+}
+function igSlides(I) {
+  const own = liList(I.slides), imgs = (own.length ? own : lcImgItems(I)).map(x => ({ kind: 'img', id: x.id, r: +x.r || 1 }));
+  const cv = I.cover?.id ? [{ kind: 'img', id: I.cover.id, r: +I.cover.r || 1 }] : [];
+  const intro = (I.intro || '').trim(), txt = intro.length > 280 || (!imgs.length && !cv.length && intro.length > 140) ? igTextSlides(intro) : [];
+  // mit Titelbild: die Zitat-Folie bleibt, eine reine Titel-Folie entfällt
+  return [...cv, ...txt.filter(x => !(cv.length && x.kind === 'cover' && !x.quote)), ...imgs].slice(0, 20);
+}
+const igIsText = I => igSlides(I).some(x => x.kind !== 'img');
+function igSlideHTML(I, x, k, n, R) {
+  if (x.kind === 'img') return `<div class="ig-slide"><img alt="Bild ${k + 1} von ${n}" draggable="false" data-lisrc="${esc(x.id)}"${Math.abs(x.r - R) > .25 ? ' class="fit"' : ''}></div>`;
+  if (x.kind === 'cover') return `<div class="ig-slide ig-ts ig-tc"><div class="ig-ts-in"><span class="ig-ts-k">${esc(lcTitle(I))}</span>${x.quote ? `<b>${esc(x.quote)}</b>` : `<b class="t">${esc(lcTitle(I))}</b>`}<span class="ig-ts-f"><i>🎙️ Le Cup</i>${n > 1 ? '<i>Wischen →</i>' : ''}</span></div></div>`;
+  return `<div class="ig-slide ig-ts"><div class="ig-ts-in"><div class="ig-ts-txt">${x.paras.map(p => `<p>${igText(p)}</p>`).join('')}</div><span class="ig-ts-f"><i>🎙️ Le Cup</i></span></div></div>`;
+}
+function igMedia(I) {
+  const sl = igSlides(I), n = sl.length, rx = S.reactions ? ` data-rx="${I.id}"` : '';
+  if (!n) return `<div class="ig-media ig-cover" data-dbl="${I.id}"${rx}><div class="ig-cover-in"><span aria-hidden="true">🎙️</span><b>${esc(lcTitle(I))}</b>${lcQs(I).length ? `<small>${lcStats(I)}</small>` : ''}</div></div>`;
+  const R = sl[0].kind === 'img' ? Math.max(.8, Math.min(1.91, sl[0].r)) : .8;
+  return `<div class="ig-media" data-dbl="${I.id}" data-car="${I.id}"${rx} style="aspect-ratio:${R}"><div class="ig-track">${sl.map((x, k) => igSlideHTML(I, x, k, n, R)).join('')}</div>
+    ${n > 1 ? `<span class="ig-count">1/${n}</span><button type="button" class="ig-nav prev" aria-label="Vorherige Folie" hidden>‹</button><button type="button" class="ig-nav next" aria-label="Nächste Folie">›</button>` : ''}</div>`;
+}
+function igLikes(key) {
+  const list = rxList(key); if (!list.length) return '';
+  const me = myUid(), n = {}; for (const x of list) n[x.e] = (n[x.e] || 0) + 1;
+  const top = Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 3), first = (list.find(x => x.u.id === me) || list[0]).u, rest = list.length - 1;
+  return `<button type="button" class="ig-likes" data-rxwho="${esc(key)}"><span class="ig-le">${top.join('')}</span> <b>${first.id === me ? 'Du' : esc(dname(first))}</b>${rest ? ` und <b>${rest} ${rest === 1 ? 'weitere Person' : 'weitere'}</b>` : ''}</button>`;
+}
+function igForm(iid) {
+  if (!S.comments || !myUid()) return '';
+  return `<form class="ig-form" data-cform="${iid}">${avatar(S.users[myUid()], 'xs')}<input name="t" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Kommentieren …" aria-label="Kommentar schreiben"><button class="ig-send" disabled>Posten</button></form>`;
+}
+function igPost(I, full = false) {
+  const key = I.id, liked = rxMine(key) === '❤️', cm = igComments(I.id), ed = canEditLeCup(), ref = lcById(I.refId), n = igSlides(I).length, tx = igIsText(I);
+  const intro = tx ? '' : (I.intro || '').trim(), open = full || IG.more.has(I.id) || intro.length <= 90;
+  const reps = full ? Object.values(S.users).filter(u => !u.deleted && u.lecup) : [];
+  return `<article class="ig-post${full ? ' full' : ''}" aria-label="${esc(lcTitle(I))}">
+    <header class="ig-head">${igAv('sm')}<div class="ig-who"><b>lecup ${IG_FLAG}</b><small>by ${esc(LC_ROLE)}</small></div>${ed ? `<button type="button" class="ig-ico" data-ledit="${I.id}" aria-label="Interview bearbeiten">${IGI.edit}</button>` : ''}</header>
+    ${igMedia(I)}
+    ${S.reactions ? `<div class="ig-act">
+      <button type="button" class="ig-like${liked ? ' on' : ''}${IG.pop === key ? ' pop' : ''}" data-like="${I.id}" aria-pressed="${liked}" aria-label="Gefällt mir">${IGI.heart}</button>
+      ${S.comments ? `<a class="ig-b" href="#/lecup/${I.id}/kommentare" aria-label="Kommentare">${IGI.cmt}</a>` : ''}
+      <button type="button" class="ig-b" data-share="${I.id}" aria-label="Teilen">${IGI.share}</button>
+      ${n > 1 ? `<span class="ig-dots" aria-hidden="true">${Array.from({ length: n }, (_, k) => `<i${k ? '' : ' class="on"'}></i>`).join('')}</span>` : ''}
+      <button type="button" class="ig-b ig-emo" data-rxadd="${I.id}" aria-label="Mit Emoji reagieren">${IGI.smile}</button></div>${igLikes(key)}` : ''}
+    <div class="ig-cap${open ? ' open' : ''}"><b class="ig-u">lecup</b> ${full ? `<h1 class="ig-t">${esc(lcTitle(I))}</h1>${!tx && (intro || liList(I.img).length) ? `<div class="lc-rich ig-intro">${liHTML(I.intro, I.img)}</div>` : ''}`
+      : `<a class="ig-t" href="#/lecup/${I.id}">${esc(lcTitle(I))}</a>${intro ? ` <span class="ig-intro">${igText(intro)}</span>` : ''}`}</div>
+    ${open ? '' : `<button type="button" class="ig-morebtn" data-more="${I.id}">mehr</button>`}
+    ${ref ? `<a class="ig-ref" href="#/lecup/${ref.id}">↩ Bezug auf „${esc(lcTitle(ref))}“</a>` : ''}
+    ${!full && lcQs(I).length ? `<a class="ig-read" href="#/lecup/${I.id}">Interview lesen · ${lcStats(I)}</a>` : ''}
+    ${full && lcQs(I).length ? `<p class="ig-meta">${lcStats(I)}${I.updatedAt ? ` · aktualisiert ${fmtDate(I.updatedAt)}` : ''}</p>` : ''}
+    ${reps.length ? `<div class="lc-by">🎙️ ${reps.map(u => `<a href="#/spieler/${u.id}">${avatar(u, 'xs')}${esc(dname(u))}</a>`).join('')}<span>${LC_ROLE}</span></div>` : ''}
+    ${!full && S.comments && cm.length ? `${cm.length > 2 ? `<a class="ig-all" href="#/lecup/${I.id}/kommentare">Alle ${cm.length} Kommentare ansehen</a>` : ''}${cm.slice(-2).map(c => `<p class="ig-c"><b>${esc(dname(S.users[c.uid]))}</b> ${igText(c.t)}</p>`).join('')}` : ''}
+    <time class="ig-date"${I.date ? ` datetime="${esc(I.date)}"` : ''}>${igLong(I)}</time>
+    ${full ? '' : igForm(I.id)}
+  </article>`;
+}
+function igCommentsHTML(I) {
+  if (!S.comments) return '';
+  const cm = igComments(I.id), me = myUid(), mod = canEditLeCup();
+  return `<section class="ig-cmts" id="lcq-kommentare"><h2>Kommentare${cm.length ? ` <small>${cm.length}</small>` : ''}</h2>
+    ${cm.length ? cm.map(c => {
+      const u = S.users[c.uid], k = 'c:' + c.id, l = S.reactions ? rxList(k).length : 0, on = rxMine(k) === '❤️';
+      return `<div class="ig-cm">${avatar(u, 'sm')}<div class="ig-cm-b"><p><a href="#/spieler/${u.id}"><b>${esc(dname(u))}</b></a> ${igText(c.t)}</p>
+        <div class="ig-cm-m"><span>${igAgo(c.at || 0)}</span>${l ? `<span>${l} ${l === 1 ? 'Like' : 'Likes'}</span>` : ''}${me ? `<button type="button" data-reply="${esc(dname(u))}">Antworten</button>` : ''}${me && (c.uid === me || mod) ? `<button type="button" data-cdel="${esc(c.id)}">Löschen</button>` : ''}</div></div>
+        ${S.reactions && me ? `<button type="button" class="ig-cl${on ? ' on' : ''}" data-clike="${esc(c.id)}" aria-pressed="${on}" aria-label="Kommentar von ${esc(dname(u))} gefällt mir">${IGI.heart}</button>` : ''}</div>`;
+    }).join('') : '<p class="hint">Noch keine Kommentare – schreib den ersten!</p>'}
+    ${me ? igForm(I.id) : '<a class="btn ghost block" href="#/profil">Zum Kommentieren anmelden</a>'}</section>`;
+}
+function igProfile(all, ed) {
+  const ids = new Set(all.map(I => I.id));
+  const nc = (S.comments || []).filter(c => ids.has(c.iid) && S.users[c.uid]).length;
+  let nr = 0; for (const [uid, r] of Object.entries(S.reactions || {})) if (S.users[uid]) for (const [k, e] of Object.entries(r)) if (ids.has(k.split(':')[0]) && rxOk(e)) nr++;
+  const stat = (n, a, b) => `<div><b>${n}</b><span>${n === 1 ? a : b}</span></div>`;
+  return `<section class="ig-prof"><div class="ig-top">${igAv()}<div class="ig-stats">${stat(all.length, 'Beitrag', 'Beiträge')}${S.comments ? stat(nc, 'Kommentar', 'Kommentare') : ''}${S.reactions ? stat(nr, 'Reaktion', 'Reaktionen') : ''}</div></div>
+    <div class="ig-bio"><h1>Le Cup</h1><div class="lc-byline">by <b>${LC_ROLE}</b> ${IG_FLAG}</div><p>Interviews, Stimmen und Geschichten rund um den Goatcup 🎙️🏆</p></div>
+    ${ed ? '<div class="ig-btns"><button class="btn sm" id="lc-new">＋ Neuer Beitrag</button></div>' : ''}
+    ${all.length ? `<div class="ig-tabs" role="tablist" aria-label="Ansicht">${[['feed', 'Beiträge untereinander'], ['grid', 'Raster']].map(([v, l]) => `<button type="button" role="tab" data-igv="${v}" aria-selected="${IG.view === v}" aria-label="${l}">${IGI[v]}</button>`).join('')}</div>` : ''}</section>`;
+}
+function igGrid(all) {
+  return `<div class="ig-grid">${all.map(I => {     const sl = igSlides(I), f = sl[0];
+    return `<a class="ig-cell${f?.kind === 'cover' ? ' txt' : ''}" href="#/lecup/${I.id}" aria-label="${esc(lcTitle(I))}">${f?.kind === 'img' ? `<img alt="" draggable="false" data-lisrc="${esc(f.id)}">` : `<span class="ig-cell-t">${esc(f?.quote || lcTitle(I))}</span>`}${sl.length > 1 ? `<i class="ig-multi">${IGI.multi}</i>` : ''}</a>`; }).join('')}</div>`;
+}
+
+// Bilder erst laden, wenn sie in die Nähe kommen
+const igIO = globalThis.IntersectionObserver && new IntersectionObserver(l => l.forEach(x => { if (x.isIntersecting) { igIO.unobserve(x.target); liLoad(x.target, db.getLcImg); } }), { rootMargin: '600px 0px' });
+function igLike(key, on) {
+  if (!myUid()) return toast('Zum Liken bitte erst anmelden (unter Profil).', 'err');
+  IG.pop = on ? key : null; setTimeout(() => { IG.pop = null; }, 600);
+  rxSet(key, on ? '❤️' : null);
+}
+function igBurst(x, y) {
+  const b = document.createElement('span'); b.className = 'ig-burst'; b.innerHTML = IGI.heart;
+  b.style.left = x + 'px'; b.style.top = y + 'px'; document.body.appendChild(b); setTimeout(() => b.remove(), 900);
+}
+// Textfolien: passt ein Abschnitt doch nicht, wird die Schrift dort etwas kleiner
+const igFit = root => root.querySelectorAll('.ig-ts-txt').forEach(t => { let f = 4.3; while (t.scrollHeight > t.clientHeight + 1 && f > 3.1) { f -= .2; t.style.fontSize = f + 'cqw'; } });
+// Karussell: Zähler, Punkte und Pfeile folgen dem Wischen
+function igCar(m) {
+  const tr = m?.querySelector('.ig-track'); if (!tr) return; const n = tr.children.length; if (n < 2) return;
+  const post = m.closest('.ig-post'), cnt = m.querySelector('.ig-count'), dots = post?.querySelectorAll('.ig-dots i') || [], prev = m.querySelector('.prev'), next = m.querySelector('.next');
+  const upd = () => { const i = Math.round(tr.scrollLeft / tr.clientWidth); cnt.textContent = `${i + 1}/${n}`; dots.forEach((d, k) => d.classList.toggle('on', k === i)); prev.hidden = i <= 0; next.hidden = i >= n - 1; };
+  tr.addEventListener('scroll', upd, { passive: true }); upd();
+  prev.onclick = () => tr.scrollBy({ left: -tr.clientWidth, behavior: 'smooth' });
+  next.onclick = () => tr.scrollBy({ left: tr.clientWidth, behavior: 'smooth' });
+}
+function igMount() {
+  app.querySelectorAll('.ig-media, .ig-cell').forEach(el => igIO ? igIO.observe(el) : liLoad(el, db.getLcImg));
+  requestAnimationFrame(() => igFit(app));
+  app.querySelectorAll('[data-car]').forEach(igCar);
+  // Doppeltippen aufs Bild = Gefällt mir (nimmt das Like nie zurück, wie bei Instagram)
+  app.querySelectorAll('[data-dbl]').forEach(m => {
+    let last = 0, lx = 0, ly = 0;
+    m.addEventListener('pointerup', e => {
+      if (e.button) return;
+      const t = performance.now(), near = Math.hypot(e.clientX - lx, e.clientY - ly) < 30;
+      if (t - last < 320 && near) { last = 0; if (!myUid()) return toast('Zum Liken bitte erst anmelden (unter Profil).', 'err'); igBurst(e.clientX, e.clientY); if (rxMine(m.dataset.dbl) !== '❤️') igLike(m.dataset.dbl, true); }
+      else { last = t; lx = e.clientX; ly = e.clientY; }
+    });
+    m.addEventListener('dblclick', e => e.preventDefault());
+  });
+  app.querySelectorAll('[data-like]').forEach(b => b.onclick = () => igLike(b.dataset.like, rxMine(b.dataset.like) !== '❤️'));
+  app.querySelectorAll('[data-clike]').forEach(b => b.onclick = () => { const k = 'c:' + b.dataset.clike; igLike(k, rxMine(k) !== '❤️'); });
+  app.querySelectorAll('[data-share]').forEach(b => b.onclick = async () => {
+    const I = lcById(b.dataset.share), url = `${location.origin}${location.pathname}#/lecup/${b.dataset.share}`;
+    try { if (navigator.share) return await navigator.share({ title: `Le Cup: ${lcTitle(I)}`, url }); await navigator.clipboard.writeText(url); toast('Link kopiert 🔗', 'ok'); }
+    catch (e) { if (e?.name !== 'AbortError') toast('Link: ' + url); }
+  });
+  app.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { IG.more.add(b.dataset.more); b.previousElementSibling?.classList.add('open'); b.remove(); });
+  app.querySelectorAll('[data-ledit]').forEach(b => b.onclick = () => lcStartEdit(lcById(b.dataset.ledit)));
+  app.querySelectorAll('[data-igv]').forEach(b => b.onclick = () => { IG.view = b.dataset.igv; render(); });
+  app.querySelectorAll('[data-reply]').forEach(b => b.onclick = () => {
+    const inp = app.querySelector('.ig-cmts .ig-form input'); if (!inp) return;
+    inp.value = `@${b.dataset.reply.replace(/\s+/g, '')} `; inp.dispatchEvent(new Event('input')); inp.focus();
+  });
+  app.querySelectorAll('[data-cdel]').forEach(b => b.onclick = async () => { if (confirm('Kommentar löschen?')) await run(() => db.delComment(b.dataset.cdel), 'Kommentar gelöscht'); });
+  app.querySelectorAll('[data-cform]').forEach(f => {
+    const inp = f.querySelector('input'), send = f.querySelector('button');
+    inp.oninput = () => { send.disabled = !inp.value.trim(); };
+    f.onsubmit = async e => {
+      e.preventDefault(); const t = inp.value.trim().slice(0, 500); if (!t || !myUid()) return;
+      send.disabled = true;
+      const ok = await run(() => db.addComment({ iid: f.dataset.cform, uid: myUid(), t, at: Date.now() }));
+      if (ok) { inp.value = ''; inp.blur(); render(false); } else send.disabled = false;
+    };
+  });
+}
+
 function pageLeCup(arg) {
   if (LC.edit && canEditLeCup()) return lcEditor();
   LC.edit = false;
   if (arg) { const I = lcById(arg); if (I) return lcView(I, location.hash.split('/')[3]); }
   const all = lcAll(), ed = canEditLeCup();
-  let h = `<div class="page-head"><div><h1>🎙️ Le Cup</h1><div class="lc-byline">by <b>${LC_ROLE}</b> <svg class="lc-flag" viewBox="0 0 3 2" role="img" aria-label="Frankreich"><path fill="#002654" d="M0 0h1v2H0z"/><path fill="#fff" d="M1 0h1v2H1z"/><path fill="#ce1126" d="M2 0h1v2H2z"/></svg></div></div>${ed ? '<button class="btn sm" id="lc-new">＋ Neues Interview</button>' : ''}</div>`;
-  if (!all.length) {
-    h += empty('<div class="big">🎙️</div>Noch kein Interview veröffentlicht.', ed ? '<button class="btn" id="lc-new2">Interview anlegen</button>' : '');
-  } else {
-    const [top, ...rest] = all;
-    h += rxWrap(top.id, `<a class="lc-hero lc-hero-link" href="#/lecup/${top.id}"><div class="lc-hero-k">Neuestes Interview${lcDate(top) ? ` · ${lcDate(top)}` : ''}</div>
-      <h2>${esc(lcTitle(top))}</h2>${top.intro ? `<p class="lc-clamp">${esc(top.intro)}</p>` : ''}
-      <small>${lcStats(top)}</small>${lcRefTag(top)}<span class="lc-read">Interview lesen ›</span></a>`);
-    if (rest.length) h += section(`Frühere Interviews <small class="lc-cnt">${rest.length}</small>`, `<div class="lc-list">${rest.map(lcItemHTML).join('')}</div>`);
-  }
+  let h = `<div class="ig-wrap">${igProfile(all, ed)}`;
+  if (!all.length) h += empty('<div class="big">🎙️</div>Noch kein Beitrag veröffentlicht.', ed ? '<button class="btn" id="lc-new2">Ersten Beitrag anlegen</button>' : '');
+  else h += IG.view === 'grid' ? igGrid(all) : `<div class="ig-feed">${all.map(I => igPost(I)).join('')}</div>`;
+  h += '</div>';
   return { html: h, mount() {
     for (const b of ['lc-new', 'lc-new2']) document.getElementById(b)?.addEventListener('click', () => lcStartEdit(null));
+    igMount();
   } };
 }
 
 function lcView(I, qid) {
   const qs = lcQs(I), all = lcAll(), i = all.indexOf(I), ed = canEditLeCup();
-  const ref = lcById(I.refId), newer = all[i - 1], older = all[i + 1];
+  const newer = all[i - 1], older = all[i + 1];
   const later = all.filter(x => x.id !== I.id && (x.refId === I.id || (x.questions || []).some(q => q.ref?.iid === I.id)));
-  const reps = Object.values(S.users).filter(u => !u.deleted && u.lecup);
-  let h = `<div class="page-head lc-head"><a class="btn sm ghost" href="#/lecup">← Alle Interviews</a>${ed ? `<div class="lc-head-b">
+  let h = `<div class="ig-wrap"><div class="page-head lc-head"><a class="btn sm ghost" href="#/lecup">← Le Cup</a>${ed ? `<div class="lc-head-b">
     <button class="btn sm ghost" id="lc-follow" title="Neues Interview mit denselben Fragen, das sich auf dieses bezieht">↪ Folge-Interview</button>
     <button class="btn sm" id="lc-edit">✏️ Bearbeiten</button></div>` : ''}</div>`;
-  h += `<div class="lc-hero${S.reactions ? ' rxon' : ''}" ${S.reactions ? `data-rx="${I.id}"` : ''}><div class="lc-hero-k">Das Interview${lcDate(I) ? ` · ${lcDate(I)}` : ''}</div><h2>${esc(lcTitle(I))}</h2>${I.intro || liList(I.img).length ? `<p class="lc-rich">${liHTML(I.intro, I.img)}</p>` : ''}
-    <small>${lcStats(I)}${I.updatedAt ? ` · aktualisiert ${fmtDate(I.updatedAt)}` : ''}</small>
-    ${ref ? `<a class="lc-ref" href="#/lecup/${ref.id}"><span>↩ Bezug auf</span><b>${esc(lcTitle(ref))}</b><small>${lcDate(ref)}</small></a>` : ''}
-    ${reps.length ? `<div class="lc-by">🎙️ ${reps.map(u => `<a href="#/spieler/${u.id}">${avatar(u, 'xs')}${esc(dname(u))}</a>`).join('')}<span>${LC_ROLE}</span></div>` : ''}${rxBar(I.id)}</div>`;
-  if (!qs.length) h += empty('Dieses Interview hat noch keine Fragen.');
+  h += igPost(I, true);
+  if (qs.length) h += `<h2 class="ig-sec">Das Interview</h2>`;
   h += qs.map((q, n) => {
     const g = lcGoatAns(I, q), list = lcRest(I, q), r = lcFindQ(q.ref);
     return `<section class="lc-qcard" id="lcq-${q.id}">
@@ -1027,10 +1209,13 @@ function lcView(I, qid) {
       ${list.length ? `<div class="rank lc-rows${S.reactions ? ' rxon' : ''}">${list.map(({ u, a, img }) => `<div class="lc-ab" data-rx="${I.id}:${q.id}:${u.id}"><a class="rank-row lc-row${img.length ? ' has-img' : ''}" href="#/spieler/${u.id}">${avatar(u, 'sm')}<span class="lc-who">${esc(dname(u))}</span><span class="lc-txt">${liHTML(a, img)}${lcPrev(q.ref, u.id)}</span></a>${rxBar(`${I.id}:${q.id}:${u.id}`)}</div>`).join('')}</div>`
         : g ? '' : '<p class="hint">Noch keine Antworten.</p>'}</section>`;
   }).join('');
+  h += igCommentsHTML(I);
   if (later.length) h += section('↪ Spätere Interviews mit Bezug hierauf', `<div class="lc-list">${later.map(lcItemHTML).join('')}</div>`);
   if (newer || older) h += `<div class="lc-nav">${older ? `<a class="btn ghost" href="#/lecup/${older.id}">‹ Älteres</a>` : '<span></span>'}${newer ? `<a class="btn ghost" href="#/lecup/${newer.id}">Neueres ›</a>` : ''}</div>`;
+  h += '</div>';
   return { html: h, mount() {
-    liLoad(app, db.getLcImg);
+    igMount();
+    liLoad(app.querySelector('.ig-cap') || app, db.getLcImg); app.querySelectorAll('.lc-qcard').forEach(s => liLoad(s, db.getLcImg));
     app.querySelectorAll('.li').forEach(f => f.onclick = e => { e.preventDefault(); const s = f.querySelector('img').src; if (s) liZoom(s); });
     document.getElementById('lc-edit')?.addEventListener('click', () => lcStartEdit(I));
     document.getElementById('lc-follow')?.addEventListener('click', () => lcStartEdit(I, true));
@@ -1060,17 +1245,31 @@ function lcEditor() {
   const D = LC.draft, users = lcUsers();
   // andere Interviews: das, auf das sich dieses Interview bezieht, zuerst
   const others = lcAll().filter(x => x.id !== D.id).sort((a, b) => (b.id === D.refId) - (a.id === D.refId));
-  let h = `<div class="page-head"><h1>🎙️ ${D.isNew ? 'Neues Interview' : 'Interview bearbeiten'}</h1></div>
-    <div class="card">
-      <label class="field"><span>Titel</span><input data-lc="title" value="${esc(D.title || '')}" maxlength="60" placeholder="z. B. Interview zum Goatcup #3"></label>
+  const sl = liList(D.slides), cv = D.cover?.id ? D.cover : null;
+  let h = `<div class="page-head"><h1>${D.isNew ? 'Neuer Beitrag' : 'Beitrag bearbeiten'}</h1></div>
+    <div class="card ig-new">
+      <div class="ig-new-prev" id="ig-prev" aria-label="Vorschau des Beitrags"></div>
+      <p class="ig-new-tip">Vorschau – so erscheint der Beitrag im Feed. Wischen zum Durchblättern.</p>
+      <div class="ig-new-row"><div class="ig-new-h"><b>Titelbild</b><small>Erstes Bild im Beitrag und Vorschaubild im Raster</small></div>
+        ${cv ? `<img class="ig-new-cv" alt="Titelbild" data-lisrc="${esc(cv.id)}"><div class="ig-new-cvb"><button type="button" class="btn ghost sm" id="ig-cv-add">Ändern</button><button type="button" class="btn ghost sm" id="ig-cv-del">Entfernen</button></div>`
+          : '<button type="button" class="btn ghost sm" id="ig-cv-add">＋ Titelbild wählen</button>'}</div>
+      <div class="field"><span>Weitere Bilder <small>(zum Wischen, bis zu 10)</small></span>
+        <div class="ig-ed">${sl.map((x, k, a) => `<div class="ig-ed-s"><img alt="Bild ${k + 1}" data-lisrc="${esc(x.id)}"><div>
+          <button type="button" data-sl="${k}" data-sa="l"${k ? '' : ' disabled'} aria-label="Bild ${k + 1} nach vorne">‹</button><button type="button" data-sl="${k}" data-sa="x" aria-label="Bild ${k + 1} entfernen">✕</button><button type="button" data-sl="${k}" data-sa="r"${k < a.length - 1 ? '' : ' disabled'} aria-label="Bild ${k + 1} nach hinten">›</button></div></div>`).join('')}
+          ${sl.length < 10 ? '<button type="button" class="ig-ed-add" id="ig-sl-add">＋<span>Bilder</span></button>' : ''}</div></div>
+      <label class="field"><span>Titel</span><input data-lc="title" value="${esc(D.title || '')}" maxlength="60" placeholder="z. B. Statement 10 oder Interview zum Goatcup #3"></label>
+      <div class="field"><span>Text / Bildunterschrift ${lcStageBtn('i')}</span><textarea data-lc="intro" data-li="i" rows="5" aria-label="Text oder Bildunterschrift" placeholder="Schreib eine Bildunterschrift oder ein ganzes Statement …">${esc(D.intro || '')}</textarea>
+        <small class="ig-new-hint">Längerer Text wird automatisch zu Folien – weiß auf Schwarz zum Wischen. Eine kurze erste Zeile wird zum großen Zitat.</small>${lcStageBox('i')}</div>
       <label class="field"><span>Datum</span><input type="date" data-lc="date" value="${esc(D.date || '')}"></label>
-      <div class="field"><span>Einleitung (optional) ${lcStageBtn('i')}</span><textarea data-lc="intro" data-li="i" rows="2" aria-label="Einleitung">${esc(D.intro || '')}</textarea>${lcStageBox('i')}</div>
-      <label class="field"><span>↩ Bezug auf ein anderes Interview <small>(optional)</small></span><select data-lc="refId">
+    </div>
+    <details class="card ig-set"${LC.set ? ' open' : ''}><summary>⚙️ Erweiterte Einstellungen</summary>
+      <label class="field"><span>↩ Bezug auf einen anderen Beitrag <small>(optional)</small></span><select data-lc="refId">
         <option value="">– kein Bezug –</option>${lcAll().filter(x => x.id !== D.id).map(x => `<option value="${x.id}"${D.refId === x.id ? ' selected' : ''}>${esc(lcTitle(x))}${lcDate(x) ? ` (${lcDate(x)})` : ''}</option>`).join('')}</select></label>
-      <label class="switch"><input type="checkbox" data-lc="showHome"${D.showHome !== false ? ' checked' : ''}><span></span>Auf der Startseite durchlaufen lassen</label>
+      <label class="switch"><input type="checkbox" data-lc="showHome"${D.showHome !== false ? ' checked' : ''}><span></span>Fragen auf der Startseite durchlaufen lassen</label>
       <label class="field"><span>🐐 GOAT-Block <small>(bleibt fest, auch wenn später jemand anderes GOAT wird)</small></span><select data-lc="goatId">
         <option value="">– keiner –</option>${users.map(u => `<option value="${u.id}"${(D.goatId ?? championId()) === u.id ? ' selected' : ''}>${esc(dname(u))}</option>`).join('')}</select></label>
-    </div>`;
+    </details>
+    <h2 class="ig-sec">Fragen &amp; Antworten <small>(optional – für Interviews)</small></h2>`;
   h += D.questions.map((q, i) => {
     const n = users.filter(u => lcHas(q, u.id)).length, rv = q.ref?.iid ? `${q.ref.iid}|${q.ref.qid}` : '';
     return `<div class="card lc-ed" data-qi="${i}">
@@ -1088,7 +1287,7 @@ function lcEditor() {
   }).join('');
   h += `<button class="btn ghost block" id="lc-add">＋ Frage hinzufügen</button>
     ${D.isNew ? '' : '<button class="btn danger block" id="lc-del">🗑 Interview löschen</button>'}
-    <div class="lc-bar"><button class="btn ghost" id="lc-cancel">Abbrechen</button><button class="btn" id="lc-save">💾 Speichern</button></div>`;
+    <div class="lc-bar"><button class="btn ghost" id="lc-cancel">Abbrechen</button><button class="btn" id="lc-save">${D.isNew ? 'Teilen' : '💾 Speichern'}</button></div>`;
   return { html: h, mount() {
     app.querySelectorAll('[data-lc]').forEach(el => el.oninput = el.onchange = () => { D[el.dataset.lc] = el.type === 'checkbox' ? el.checked : el.value; });
     app.querySelectorAll('[data-q]').forEach(el => el.oninput = () => { D.questions[+el.dataset.q].q = el.value; });
@@ -1131,6 +1330,40 @@ function lcEditor() {
       ta.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].filter(x => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); pos(); addFiles(key, f); } });
       if (liList(peek(key)).length) stage(key);
     });
+    // Vorschau, Titelbild und weitere Bilder
+    const prev = () => {
+      const box = document.getElementById('ig-prev'); if (!box) return;
+      box.innerHTML = igMedia({ ...D, id: 'vorschau', title: D.title, intro: D.intro });
+      box.querySelectorAll('[data-rx],[data-dbl]').forEach(e => { e.removeAttribute('data-rx'); e.removeAttribute('data-dbl'); });
+      liLoad(box, db.getLcImg); igCar(box.querySelector('[data-car]'));
+      requestAnimationFrame(() => igFit(box));
+    };
+    prev();
+    let prevT = 0;
+    for (const k of ['title', 'intro']) app.querySelector(`[data-lc="${k}"]`)?.addEventListener('input', () => { clearTimeout(prevT); prevT = setTimeout(prev, 250); });
+    app.querySelector('.ig-set')?.addEventListener('toggle', e => { LC.set = e.target.open; });
+    liLoad(app.querySelector('.ig-new'), db.getLcImg);
+    const pick = (multi, take) => {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = multi; inp.hidden = true; document.body.appendChild(inp);
+      inp.addEventListener('cancel', () => inp.remove());
+      inp.onchange = async () => { const files = [...inp.files]; inp.remove(); await take(files); if (LC.draft === D) render(false); };
+      inp.click();
+    };
+    document.getElementById('ig-cv-add')?.addEventListener('click', () => pick(false, async ([f]) => {
+      if (!f) return; try { const { src, r } = await liPrepare(f), id = B.newId(); liPut(id, src); D.cover = { id, r }; } catch (e) { toast(errMsg(e), 'err'); }
+    }));
+    document.getElementById('ig-cv-del')?.addEventListener('click', () => { delete D.cover; render(false); });
+    app.querySelectorAll('[data-sl]').forEach(b => b.onclick = () => {
+      const L = D.slides = liList(D.slides), k = +b.dataset.sl, a = b.dataset.sa;
+      if (a === 'x') L.splice(k, 1); else { const j = a === 'l' ? k - 1 : k + 1; [L[k], L[j]] = [L[j], L[k]]; }
+      render(false);
+    });
+    document.getElementById('ig-sl-add')?.addEventListener('click', () => pick(true, async files => {
+      for (const f of files) {
+        if (liList(D.slides).length >= 10) { toast('Höchstens 10 Bilder pro Beitrag.', 'err'); break; }
+        try { const { src, r } = await liPrepare(f), id = B.newId(); liPut(id, src); (D.slides = liList(D.slides)).push({ id, r }); } catch (e) { toast(errMsg(e), 'err'); }
+      }
+    }));
     app.querySelectorAll('[data-liadd]').forEach(b => b.onclick = () => {
       const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.hidden = true;
       document.body.appendChild(inp); inp.onchange = () => { addFiles(b.dataset.liadd, [...inp.files]); inp.remove(); }; inp.addEventListener('cancel', () => inp.remove()); inp.click();
@@ -1157,7 +1390,9 @@ function lcEditor() {
     });
     document.getElementById('lc-save').onclick = async ev => {
       const btn = ev.currentTarget, intro = liClean(D.intro, D.img);
-      const clean = { id: D.id, title: (D.title || '').trim(), intro: intro.text, ...(intro.imgs.length ? { img: intro.imgs } : {}), date: D.date || lcToday(), showHome: D.showHome !== false,
+      const clean = { id: D.id, title: (D.title || '').trim(), intro: intro.text, ...(intro.imgs.length ? { img: intro.imgs } : {}),
+        ...(D.cover?.id ? { cover: { id: D.cover.id, r: +(+D.cover.r || 1).toFixed(4) } } : {}),
+        ...(liList(D.slides).length ? { slides: liList(D.slides).slice(0, 10).map(s => ({ id: s.id, r: +(+s.r || 1).toFixed(4) })) } : {}), date: D.date || lcToday(), showHome: D.showHome !== false,
         refId: D.refId || '', createdAt: D.createdAt || Date.now(), updatedAt: Date.now(), goatId: D.goatId ?? championId() ?? '',
         questions: D.questions.filter(q => (q.q || '').trim()).map(q => {
           const t = liClean(q.q, q.qimg), an = [...new Set([...Object.keys(q.answers || {}), ...Object.keys(q.img || {})])].map(k => [k, liClean(q.answers?.[k], q.img?.[k])]);
@@ -1174,7 +1409,7 @@ function lcEditor() {
         for (const id of fresh) await db.saveLcImg(id, clean.id, await liData(id));
         await store([...lcAll().filter(x => x.id !== clean.id), clean]);
       }, 'Le Cup gespeichert 🎙️');
-      btn.disabled = false; btn.textContent = '💾 Speichern';
+      btn.disabled = false; btn.textContent = D.isNew ? 'Teilen' : '💾 Speichern';
       if (ok) { dropImgs([...before].filter(id => !now.has(id))); leave(`#/lecup/${clean.id}`); }
     };
   } };
@@ -2217,7 +2452,7 @@ function render(force = true) {
   if (!force) {
     if (LI.busy) return;   // gerade wird ein Bild verschoben
     const ae = document.activeElement;
-    if (ae && ae !== document.body && ae.matches('input:not([type=checkbox]):not([type=file]),textarea,select') && (app.contains(ae) || modalEl.contains(ae))) return;
+    if (ae && ae !== document.body && ae.matches('input:not([type=checkbox]):not([type=file]),textarea,select') && !ae.closest('.ig-form') && (app.contains(ae) || modalEl.contains(ae))) return;
   }
   renderChrome();
   if (!S.ready) { app.innerHTML = '<div class="loading"><div class="spinner"></div></div>'; return; }
@@ -2226,6 +2461,9 @@ function render(force = true) {
   if (force || !same) drawnAt = performance.now();
   drawn = now;
   app.style.setProperty('--ind', `${Math.round(drawnAt - performance.now())}ms`);
+  // Kommentarfeld: Text und Cursor überstehen das Neuzeichnen (z. B. wenn jemand anderes gerade kommentiert)
+  const cf = document.activeElement?.closest?.('.ig-form'), cin = cf && { f: cf.dataset.cform, v: cf.querySelector('input').value, s: cf.querySelector('input').selectionStart };
+  const cars = same ? [...app.querySelectorAll('[data-car]')].map(e => [e.dataset.car, e.querySelector('.ig-track')?.scrollLeft || 0]) : [];
   const keep = same ? focusKey(document.activeElement) : null, open = same ? [...app.querySelectorAll('details')].map(d => [d.open, d.querySelector('summary')?.textContent]) : [];
   ST = computeStats();
   CARDS = computeCards();
@@ -2238,6 +2476,8 @@ function render(force = true) {
   if (!force) app.querySelectorAll('details').forEach((d, i) => { if (open[i]?.[0] && open[i][1] === d.querySelector('summary')?.textContent) d.open = true; });
   out.mount?.();
   watchAnims();
+  if (cin) { const i = app.querySelector(`[data-cform="${cin.f}"] input`); if (i) { i.value = cin.v; i.dispatchEvent(new Event('input')); i.focus({ preventScroll: true }); i.setSelectionRange(cin.s, cin.s); } }
+  for (const [id, x] of cars) { const t = app.querySelector(`[data-car="${id}"] .ig-track`); if (t) t.scrollLeft = x; }
   if (!force) { window.scrollTo(0, y); focusBack(keep); }
 }
 
@@ -2249,7 +2489,7 @@ document.addEventListener('click', e => {
 
 render();
 initDB(
-  data => { S.users = data.users; S.tournaments = data.tournaments; S.lecup = data.lecup || null; S.ff = data.ff || null; S.bets = data.bets || []; S.reactions = data.reactions || null; S.error = data.error || null; S.ready = true; render(false); },
+  data => { S.users = data.users; S.tournaments = data.tournaments; S.lecup = data.lecup || null; S.ff = data.ff || null; S.bets = data.bets || []; S.reactions = data.reactions || null; S.comments = data.comments || null; S.error = data.error || null; S.ready = true; render(false); },
   me => { S.me = me; S.authReady = true; render(false); }
 ).catch(e => { S.ready = true; S.error = 'Datenbank konnte nicht geladen werden: ' + errMsg(e); render(); });
 if (DEMO) window.__celebrate = (tid, before) => celebrate(S.tournaments.find(x => x.id === tid), before);   // nur Demo: Siegerehrung testen

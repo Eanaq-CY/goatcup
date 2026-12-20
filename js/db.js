@@ -40,20 +40,22 @@ async function firebaseBackend() {
   const app = initializeApp(firebaseConfig);
   const auth = A.getAuth(app);
   const fs = F.getFirestore(app);
-  let users = {}, tours = [], bets = [], reactions = null, gotU = false, gotT = false;
+  let users = {}, tours = [], bets = [], reactions = null, comments = null, gotU = false, gotT = false;
 
   return {
     start(onData, onAuth) {
       // Le Cup (Interview) liegt als Sonder-Dokument in „tournaments“ – so gelten die bestehenden Regeln (alle lesen, Admin schreibt)
       const split = () => ({ tournaments: tours.filter(t => t.kind !== 'lecup' && t.kind !== 'ff'), lecup: tours.find(t => t.kind === 'lecup') || null, ff: tours.find(t => t.kind === 'ff') || null });
-      const emit = () => { if (gotU && gotT) onData({ users, ...split(), bets, reactions }); };
-      const fail = e => { console.error(e); onData({ users, ...split(), bets, reactions, error: errMsg(e) }); };
+      const emit = () => { if (gotU && gotT) onData({ users, ...split(), bets, reactions, comments }); };
+      const fail = e => { console.error(e); onData({ users, ...split(), bets, reactions, comments, error: errMsg(e) }); };
       F.onSnapshot(F.collection(fs, 'users'), s => { users = {}; s.forEach(d => users[d.id] = { ...d.data(), id: d.id }); gotU = true; emit(); }, fail);
       F.onSnapshot(F.collection(fs, 'tournaments'), s => { tours = []; s.forEach(d => tours.push({ ...d.data(), id: d.id })); gotT = true; emit(); }, fail);
       // Wetten: Fehler hier (z. B. Regeln noch nicht veröffentlicht) dürfen den Rest der Seite nicht blockieren
       F.onSnapshot(F.collection(fs, 'bets'), s => { bets = []; s.forEach(d => bets.push({ ...d.data(), id: d.id })); emit(); }, e => console.warn('Wetten nicht lesbar:', e.code || e));
       // Emoji-Reaktionen: ein Dokument pro Spieler. Nicht lesbar (Regeln noch nicht veröffentlicht) → null, dann blendet die Seite sie aus
       F.onSnapshot(F.collection(fs, 'reactions'), s => { reactions = {}; s.forEach(d => reactions[d.id] = d.data().r || {}); emit(); }, e => { reactions = null; emit(); console.warn('Reaktionen nicht lesbar:', e.code || e); });
+      // Kommentare (Le Cup): nicht lesbar → null, dann blendet die Seite sie aus
+      F.onSnapshot(F.collection(fs, 'lecupkommentare'), s => { comments = []; s.forEach(d => comments.push({ ...d.data(), id: d.id })); emit(); }, e => { comments = null; emit(); console.warn('Kommentare nicht lesbar:', e.code || e); });
       A.onAuthStateChanged(auth, u => {
         const name = u?.email?.split('@')[0];
         onAuth(u ? { uid: u.uid, username: name, isAdmin: isAdminName(name) } : null);
@@ -80,6 +82,8 @@ async function firebaseBackend() {
     deleteBet: (tid, mid, uid) => F.deleteDoc(F.doc(fs, 'bets', `${tid}_${mid}_${uid}`)),
     setReaction: (uid, key, emoji) => F.setDoc(F.doc(fs, 'reactions', uid), { r: { [key]: emoji || F.deleteField() }, at: Date.now() }, { merge: true }),
     // Le-Cup-Bilder: ein Dokument pro Bild, wird erst beim Ansehen einzeln geladen
+    addComment: c => F.setDoc(F.doc(F.collection(fs, 'lecupkommentare')), { iid: c.iid, uid: c.uid, t: c.t, at: c.at }),
+    delComment: id => F.deleteDoc(F.doc(fs, 'lecupkommentare', id)),
     getLcImg: async id => (await F.getDoc(F.doc(fs, 'lecupbilder', id))).data()?.d,
     saveLcImg: (id, iid, d) => F.setDoc(F.doc(fs, 'lecupbilder', id), { d, iid, at: Date.now() }),
     delLcImg: id => F.deleteDoc(F.doc(fs, 'lecupbilder', id)),
@@ -99,7 +103,8 @@ function localBackend() {
   const setSession = v => { try { v ? localStorage.setItem(SK, v) : localStorage.removeItem(SK); } catch {} };
   const emit = () => { const all = Object.values(structuredClone(d.tournaments));
     onD({ users: structuredClone(d.users), tournaments: all.filter(t => t.kind !== 'lecup' && t.kind !== 'ff'), lecup: all.find(t => t.kind === 'lecup') || null, ff: all.find(t => t.kind === 'ff') || null,
-      bets: Object.entries(d.bets || {}).map(([id, b]) => ({ ...structuredClone(b), id })), reactions: structuredClone(d.reactions || {}) }); };
+      bets: Object.entries(d.bets || {}).map(([id, b]) => ({ ...structuredClone(b), id })), reactions: structuredClone(d.reactions || {}),
+      comments: Object.entries(d.comments || {}).map(([id, c]) => ({ ...structuredClone(c), id })) }); };
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { throw new Error('Gerätespeicher voll (Demo-Modus).'); }
     emit();
@@ -137,6 +142,8 @@ function localBackend() {
     async saveBet(b) { (d.bets ||= {})[`${b.tid}_${b.mid}_${b.uid}`] = structuredClone(b); save(); },
     async deleteBet(tid, mid, uid) { delete d.bets?.[`${tid}_${mid}_${uid}`]; save(); },
     async setReaction(uid, key, emoji) { const r = ((d.reactions ||= {})[uid] ||= {}); if (emoji) r[key] = emoji; else delete r[key]; save(); },
+    async addComment(c) { (d.comments ||= {})[newId()] = { iid: c.iid, uid: c.uid, t: c.t, at: c.at }; save(); },
+    async delComment(id) { if (d.comments) delete d.comments[id]; save(); },
     getLcImg: async id => d.lecupbilder?.[id]?.d,
     async saveLcImg(id, iid, src) { (d.lecupbilder ||= {})[id] = { d: src, iid, at: Date.now() }; try { save(); } catch (e) { delete d.lecupbilder[id]; throw e; } },
     async delLcImg(id) { if (d.lecupbilder) delete d.lecupbilder[id]; save(); },

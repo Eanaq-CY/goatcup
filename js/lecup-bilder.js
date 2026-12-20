@@ -33,13 +33,14 @@ export function liHTML(text, list, seg = t => esc(t), extra = '') {
 }
 
 // ---------------------------------------------------------------- Bilddaten laden
-const cache = new Map();   // id → Promise<Daten-URL>
-export const liPut = (id, src) => cache.set(id, Promise.resolve(src));
+const cache = new Map(), ready = new Map();   // id → Promise<Daten-URL> / fertig geladene Daten-URL (dann ohne Flackern sofort setzen)
+export const liPut = (id, src) => { ready.set(id, src); cache.set(id, Promise.resolve(src)); };
 export const liData = id => cache.get(id);
 export function liLoad(root, get) {
   root.querySelectorAll('img[data-lisrc]').forEach(img => {
     const id = img.dataset.lisrc; if (img.src) return;
-    if (!cache.has(id)) cache.set(id, Promise.resolve(get(id)).then(d => { if (!OK_SRC.test(d || '')) throw new Error('kein Bild'); return d; }));
+    if (ready.has(id)) { img.src = ready.get(id); img.closest('.li')?.classList.add('ok'); return; }
+    if (!cache.has(id)) cache.set(id, Promise.resolve(get(id)).then(d => { if (!OK_SRC.test(d || '')) throw new Error('kein Bild'); ready.set(id, d); return d; }));
     cache.get(id).then(src => { img.src = src; img.closest('.li')?.classList.add('ok'); },
       e => { cache.delete(id); img.closest('.li')?.classList.add('err'); console.warn('Bild nicht ladbar:', e?.code || e); });
   });
