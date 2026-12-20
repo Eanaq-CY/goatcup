@@ -1105,7 +1105,7 @@ function igProfile(all, ed) {
   const stat = (n, a, b) => `<div><b>${n}</b><span>${n === 1 ? a : b}</span></div>`;
   return `<section class="ig-prof"><div class="ig-top">${igAv()}<div class="ig-stats">${stat(all.length, 'Beitrag', 'Beiträge')}${S.comments ? stat(nc, 'Kommentar', 'Kommentare') : ''}${S.reactions ? stat(nr, 'Reaktion', 'Reaktionen') : ''}</div></div>
     <div class="ig-bio"><h1>Le Cup</h1><div class="lc-byline">by <b>${LC_ROLE}</b> ${IG_FLAG}</div><p>Interviews, Stimmen und Geschichten rund um den Goatcup 🎙️🏆</p></div>
-    ${ed ? `<div class="ig-btns"><button class="btn sm" id="lc-new">＋ Neuer Beitrag</button>${S.stories ? '<button class="btn sm ghost" data-stnew>＋ Story</button>' : ''}</div>` : ''}
+    ${ed ? `<div class="ig-btns"><button class="btn sm" id="lc-new">＋ Neuer Beitrag</button>${S.stories ? '<button class="btn sm ghost" data-stnew>＋ Story</button>' : ''}<button class="btn sm ghost" id="lc-pb" aria-label="Profilbild ändern">📷 Profilbild</button></div>` : ''}
     ${all.length ? `<div class="ig-tabs" role="tablist" aria-label="Ansicht">${[['feed', 'Beiträge untereinander'], ['grid', 'Raster']].map(([v, l]) => `<button type="button" role="tab" data-igv="${v}" aria-selected="${IG.view === v}" aria-label="${l}">${IGI[v]}</button>`).join('')}</div>` : ''}</section>`;
 }
 function igGrid(all) {
@@ -1232,6 +1232,7 @@ function igMention(inp) {
   inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) close(); }, 120));
 }
 function igMount() {
+  lcPbFill(app);
   app.querySelectorAll('.ig-media, .ig-cell').forEach(el => igIO ? igIO.observe(el) : liLoad(el, db.getLcImg));
   requestAnimationFrame(() => igFit(app));
   app.querySelectorAll('[data-car]').forEach(igCar);
@@ -1310,6 +1311,7 @@ function pageLeCup(arg) {
   h += '</div>';
   return { html: h, mount() {
     for (const b of ['lc-new', 'lc-new2']) document.getElementById(b)?.addEventListener('click', () => lcStartEdit(null));
+    document.getElementById('lc-pb')?.addEventListener('click', lcPbEdit);
     igMount();
   } };
 }
@@ -2570,7 +2572,38 @@ const stUnseen = () => { const seen = stSeen(); return stList().some(s => !seen.
 // Le-Cup-Profilbild: mit Ring, solange es eine Story gibt (grün = neu, grau = gesehen); Antippen öffnet sie
 function igAv(cls = '') {
   const on = S.stories && stList().length;
-  return `<span class="ig-av ${cls}${on ? ` st-on${stUnseen() ? '' : ' seen'}` : ''}"${on ? ' data-stl role="button" tabindex="0" aria-label="Le-Cup-Story ansehen"' : ' aria-hidden="true"'}><span>🎙️</span></span>`;
+  return `<span class="ig-av ${cls}${on ? ` st-on${stUnseen() ? '' : ' seen'}` : ''}"${on ? ' data-stl role="button" tabindex="0" aria-label="Le-Cup-Story ansehen"' : ' aria-hidden="true"'}>${lcPbIn()}</span>`;
+}
+// Profilbild der Le-Cup-Seite: liegt als Bild „lcpb“ in „lecupbilder“, wird einmal geladen und nach dem Zeichnen eingesetzt
+// (nicht ins HTML geschrieben – es steht an vielen Stellen, das hielte jedes Neuzeichnen auf)
+let LCPB;   // undefined = noch nicht geladen, '' = keins, sonst Daten-URL
+const lcPbIn = () => `<span>🎙️${LCPB ? '<img class="ig-pb" alt="">' : ''}</span>`;
+const lcPbFill = root => root?.querySelectorAll('img.ig-pb').forEach(i => { if (LCPB) i.src = LCPB; });
+function lcPbLoad() {
+  if (LCPB !== undefined) return; LCPB = '';
+  Promise.resolve(db.getLcImg('lcpb')).then(d => { LCPB = /^data:image\//.test(d || '') ? d : ''; if (LCPB) render(false); }).catch(() => {});
+}
+function lcPbEdit() {
+  if (!canEditLeCup()) return;
+  showModal(`<h2>Profilbild von Le Cup</h2><div class="pb-ed"><span class="ig-av pb-big">${lcPbIn()}</span>
+    <p class="hint center">Erscheint im Profilkopf, an jedem Beitrag, in Storys und Mitteilungen.</p>
+    <div class="btn-row center"><button type="button" class="btn" id="pb-pick">📷 Foto wählen</button>${LCPB ? '<button type="button" class="btn ghost" id="pb-del">Entfernen</button>' : ''}</div></div>`, root => {
+    lcPbFill(root);
+    root.querySelector('#pb-pick').onclick = () => {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true; document.body.appendChild(inp);
+      inp.addEventListener('cancel', () => inp.remove());
+      inp.onchange = async () => {
+        const f = inp.files[0]; inp.remove(); if (!f) return;
+        const url = URL.createObjectURL(f), out = await openCropper(url); URL.revokeObjectURL(url); if (!out) return;
+        if (await run(() => db.saveLcImg('lcpb', 'profil', out), 'Profilbild gespeichert')) { LCPB = out; closeModal(); render(false); }
+      };
+      inp.click();
+    };
+    root.querySelector('#pb-del')?.addEventListener('click', async () => {
+      if (!confirm('Profilbild entfernen? Dann erscheint wieder das Mikrofon.')) return;
+      if (await run(() => db.delLcImg('lcpb'), 'Profilbild entfernt')) { LCPB = ''; closeModal(); render(false); }
+    });
+  });
 }
 
 // --- Story ansehen: Vollbild, Fortschrittsbalken, tippen rechts/links = weiter/zurück, gedrückt halten = Pause
@@ -2593,11 +2626,12 @@ function stOpen() {
     stMarkSeen(s.id);
     el.innerHTML = `<div class="st-frame${s.img ? '' : ' txt'}" style="${s.img ? '' : `background:${ST_BG[s.bg] || ST_BG.g}`}">
       <div class="st-bars">${list.map((x, k) => `<i class="${k < si ? 'done' : k === si ? 'on' : ''}"><b></b></i>`).join('')}</div>
-      <div class="st-head"><span class="ig-av sm"><span>🎙️</span></span><b>lecup ${IG_FLAG}</b><small>${igAgo(s.at)}</small>
+      <div class="st-head"><span class="ig-av sm">${lcPbIn()}</span><b>lecup ${IG_FLAG}</b><small>${igAgo(s.at)}</small>
         ${canEditLeCup() ? '<button type="button" class="st-del" aria-label="Story löschen">🗑</button>' : ''}<button type="button" class="st-x" aria-label="Schließen">✕</button></div>
       ${s.img ? '<img class="st-img" alt="Le-Cup-Story" draggable="false">' : ''}
       ${s.t ? `<p class="st-t${s.img ? ' cap' : ''}">${igText(s.t)}</p>` : ''}
       <button type="button" class="st-tap prev" aria-label="Vorherige Story"></button><button type="button" class="st-tap next" aria-label="Nächste Story"></button></div>`;
+    lcPbFill(el);
     const img = el.querySelector('.st-img');
     const start = () => { requestAnimationFrame(() => requestAnimationFrame(() => { if (!paused) run(ST_DUR); })); };
     if (img) stImg(s.img).then(src => { if (!el.isConnected || list[si] !== s) return; if (src) { img.onload = start; img.src = src; } else start(); }); else start();
@@ -2699,10 +2733,11 @@ function nfChrome() {
 function nfOpen() {
   const list = nfList(), seen = nfSeen();
   showModal(`<h2>Mitteilungen</h2>${list.length ? `<div class="nf-list">${list.map((x, k) => {
-      const pic = x.post || x.story ? '<span class="ig-av nf-av" aria-hidden="true"><span>🎙️</span></span>' : avatar(x.u, 'sm'), body = `${pic}<span>${x.html}<small>${igAgo(x.at)}</small></span>`, cls = `nf-it${x.at > seen ? ' new' : ''}`;
+      const pic = x.post || x.story ? `<span class="ig-av nf-av" aria-hidden="true">${lcPbIn()}</span>` : avatar(x.u, 'sm'), body = `${pic}<span>${x.html}<small>${igAgo(x.at)}</small></span>`, cls = `nf-it${x.at > seen ? ' new' : ''}`;
       return x.story ? `<button type="button" class="${cls}" data-nfst>${body}</button>` : `<a class="${cls}" href="${x.href}">${body}</a>`; }).join('')}</div>`
     : '<p class="hint">Noch keine Mitteilungen. Hier erscheinen neue Beiträge, neue Storys und wenn dich jemand mit @Name erwähnt.</p>'}`,
   root => {
+    lcPbFill(root);
     root.querySelectorAll('a.nf-it').forEach(a => a.addEventListener('click', () => closeModal()));
     root.querySelectorAll('[data-nfst]').forEach(b => b.onclick = () => { closeModal(); setTimeout(stOpen, 200); });
   });
@@ -2749,6 +2784,7 @@ function render(force = true) {
   const cf = document.activeElement?.closest?.('.ig-form'), cin = cf && { f: cf.dataset.cform, v: cf.querySelector('input').value, s: cf.querySelector('input').selectionStart };
   const cars = same ? [...app.querySelectorAll('[data-car]')].map(e => [e.dataset.car, e.querySelector('.ig-track')?.scrollLeft || 0]) : [];
   const keep = same ? focusKey(document.activeElement) : null, open = same ? [...app.querySelectorAll('details')].map(d => [d.open, d.querySelector('summary')?.textContent]) : [];
+  if (LCPB === undefined) lcPbLoad();
   ST = computeStats();
   CARDS = computeCards();
   const [p = '', arg] = location.hash.replace(/^#\/?/, '').split('/');

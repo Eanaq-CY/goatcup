@@ -1858,3 +1858,12 @@ button.nf-it.new { background: rgba(var(--accent-rgb), .08); }
 .nf-it .ig-av.nf-av { width: 32px; height: 32px; padding: 2px; }
 .nf-it .ig-av.nf-av > span { border-width: 2px; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .ig-av.st-on { animation: none; } }
+
+/* Profilbild der Le-Cup-Seite */
+.ig-av > span { position: relative; overflow: hidden; }
+.ig-pb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; background: #101a13; }
+.ig-pb:not([src]) { display: none; }
+.pb-ed { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.ig-av.pb-big { width: 140px; height: 140px; }
+.ig-av.pb-big > span { font-size: 56px; }
+.ig-btns { flex-wrap: wrap; }
