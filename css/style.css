@@ -121,6 +121,7 @@ input[type=date], input[type=datetime-local] { color-scheme: dark; min-height: 4
 .page-head .sub { margin-top: 4px; }
 .lc-byline { margin: 2px 0 0 2px; font-size: 13px; font-style: italic; color: var(--muted); }
 .lc-byline b { font-weight: 600; color: var(--gold2); }
+.lc-flag { width: 18px; height: 12px; margin-left: 3px; vertical-align: -1px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .15); }
 
 /* ---------- Turnierbaum ---------- */
 .bracket-scroll { overflow-x: auto; margin: 0 -16px; padding: 4px 16px 12px; scroll-snap-type: x proximity; scroll-padding-inline: 16px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
