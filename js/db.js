@@ -40,14 +40,14 @@ async function firebaseBackend() {
   const app = initializeApp(firebaseConfig);
   const auth = A.getAuth(app);
   const fs = F.getFirestore(app);
-  let users = {}, tours = [], bets = [], reactions = null, comments = null, gotU = false, gotT = false;
+  let users = {}, tours = [], bets = [], reactions = null, comments = null, stories = null, gotU = false, gotT = false;
 
   return {
     start(onData, onAuth) {
       // Le Cup (Interview) liegt als Sonder-Dokument in „tournaments“ – so gelten die bestehenden Regeln (alle lesen, Admin schreibt)
       const split = () => ({ tournaments: tours.filter(t => t.kind !== 'lecup' && t.kind !== 'ff'), lecup: tours.find(t => t.kind === 'lecup') || null, ff: tours.find(t => t.kind === 'ff') || null });
-      const emit = () => { if (gotU && gotT) onData({ users, ...split(), bets, reactions, comments }); };
-      const fail = e => { console.error(e); onData({ users, ...split(), bets, reactions, comments, error: errMsg(e) }); };
+      const emit = () => { if (gotU && gotT) onData({ users, ...split(), bets, reactions, comments, stories }); };
+      const fail = e => { console.error(e); onData({ users, ...split(), bets, reactions, comments, stories, error: errMsg(e) }); };
       F.onSnapshot(F.collection(fs, 'users'), s => { users = {}; s.forEach(d => users[d.id] = { ...d.data(), id: d.id }); gotU = true; emit(); }, fail);
       F.onSnapshot(F.collection(fs, 'tournaments'), s => { tours = []; s.forEach(d => tours.push({ ...d.data(), id: d.id })); gotT = true; emit(); }, fail);
       // Wetten: Fehler hier (z. B. Regeln noch nicht veröffentlicht) dürfen den Rest der Seite nicht blockieren
@@ -56,7 +56,15 @@ async function firebaseBackend() {
       F.onSnapshot(F.collection(fs, 'reactions'), s => { reactions = {}; s.forEach(d => reactions[d.id] = d.data().r || {}); emit(); }, e => { reactions = null; emit(); console.warn('Reaktionen nicht lesbar:', e.code || e); });
       // Kommentare (Le Cup): nicht lesbar → null, dann blendet die Seite sie aus
       F.onSnapshot(F.collection(fs, 'lecupkommentare'), s => { comments = []; s.forEach(d => comments.push({ ...d.data(), id: d.id })); emit(); }, e => { comments = null; emit(); console.warn('Kommentare nicht lesbar:', e.code || e); });
+      // Storys: nur die noch nicht abgelaufenen laden (24 h); nicht lesbar → null, dann ist die Funktion ausgeblendet
+      F.onSnapshot(F.query(F.collection(fs, 'stories'), F.where('exp', '>', Date.now())), s => { stories = []; s.forEach(d => stories.push({ ...d.data(), id: d.id })); emit(); }, e => { stories = null; emit(); console.warn('Storys nicht lesbar:', e.code || e); });
+      let swept = false;
       A.onAuthStateChanged(auth, u => {
+        // Abgelaufene Storys aufräumen – das darf laut Regeln jeder angemeldete Spieler
+        if (u && !swept) { swept = true; setTimeout(async () => { try {
+          const old = await F.getDocs(F.query(F.collection(fs, 'stories'), F.where('exp', '<', Date.now()), F.limit(30)));
+          for (const x of old.docs) { await F.deleteDoc(F.doc(fs, 'storybilder', x.id)).catch(() => {}); await F.deleteDoc(x.ref).catch(() => {}); }
+        } catch (e) { console.warn('Story-Aufräumen:', e.code || e); } }, 4000); }
         const name = u?.email?.split('@')[0];
         onAuth(u ? { uid: u.uid, username: name, isAdmin: isAdminName(name) } : null);
       });
@@ -82,6 +90,13 @@ async function firebaseBackend() {
     deleteBet: (tid, mid, uid) => F.deleteDoc(F.doc(fs, 'bets', `${tid}_${mid}_${uid}`)),
     setReaction: (uid, key, emoji) => F.setDoc(F.doc(fs, 'reactions', uid), { r: { [key]: emoji || F.deleteField() }, at: Date.now() }, { merge: true }),
     // Le-Cup-Bilder: ein Dokument pro Bild, wird erst beim Ansehen einzeln geladen
+    async addStory(s, img) {
+      const ref = F.doc(F.collection(fs, 'stories'));
+      if (img) await F.setDoc(F.doc(fs, 'storybilder', ref.id), { d: img, uid: s.uid, exp: s.exp });
+      await F.setDoc(ref, { uid: s.uid, at: s.at, exp: s.exp, t: s.t || '', bg: s.bg || 'g', img: img ? ref.id : '', r: s.r || 1 });
+    },
+    async delStory(s) { await F.deleteDoc(F.doc(fs, 'stories', s.id)); if (s.img) await F.deleteDoc(F.doc(fs, 'storybilder', s.img)).catch(() => {}); },
+    getStoryImg: async id => (await F.getDoc(F.doc(fs, 'storybilder', id))).data()?.d,
     addComment: c => F.setDoc(F.doc(F.collection(fs, 'lecupkommentare')), { iid: c.iid, uid: c.uid, t: c.t, at: c.at }),
     delComment: id => F.deleteDoc(F.doc(fs, 'lecupkommentare', id)),
     getLcImg: async id => (await F.getDoc(F.doc(fs, 'lecupbilder', id))).data()?.d,
@@ -104,7 +119,8 @@ function localBackend() {
   const emit = () => { const all = Object.values(structuredClone(d.tournaments));
     onD({ users: structuredClone(d.users), tournaments: all.filter(t => t.kind !== 'lecup' && t.kind !== 'ff'), lecup: all.find(t => t.kind === 'lecup') || null, ff: all.find(t => t.kind === 'ff') || null,
       bets: Object.entries(d.bets || {}).map(([id, b]) => ({ ...structuredClone(b), id })), reactions: structuredClone(d.reactions || {}),
-      comments: Object.entries(d.comments || {}).map(([id, c]) => ({ ...structuredClone(c), id })) }); };
+      comments: Object.entries(d.comments || {}).map(([id, c]) => ({ ...structuredClone(c), id })),
+      stories: Object.entries(d.stories || {}).filter(([, x]) => x.exp > Date.now()).map(([id, x]) => ({ ...structuredClone(x), id })) }); };
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { throw new Error('Gerätespeicher voll (Demo-Modus).'); }
     emit();
@@ -142,6 +158,9 @@ function localBackend() {
     async saveBet(b) { (d.bets ||= {})[`${b.tid}_${b.mid}_${b.uid}`] = structuredClone(b); save(); },
     async deleteBet(tid, mid, uid) { delete d.bets?.[`${tid}_${mid}_${uid}`]; save(); },
     async setReaction(uid, key, emoji) { const r = ((d.reactions ||= {})[uid] ||= {}); if (emoji) r[key] = emoji; else delete r[key]; save(); },
+    async addStory(s, img) { const id = newId(); if (img) (d.storybilder ||= {})[id] = img; (d.stories ||= {})[id] = { uid: s.uid, at: s.at, exp: s.exp, t: s.t || '', bg: s.bg || 'g', img: img ? id : '', r: s.r || 1 }; save(); },
+    async delStory(s) { delete d.stories?.[s.id]; delete d.storybilder?.[s.img]; save(); },
+    getStoryImg: async id => d.storybilder?.[id],
     async addComment(c) { (d.comments ||= {})[newId()] = { iid: c.iid, uid: c.uid, t: c.t, at: c.at }; save(); },
     async delComment(id) { if (d.comments) delete d.comments[id]; save(); },
     getLcImg: async id => d.lecupbilder?.[id]?.d,

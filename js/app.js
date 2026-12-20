@@ -1,9 +1,9 @@
-import { initDB, db, DEMO, errMsg } from './db.js?v=3';
+import { initDB, db, DEMO, errMsg } from './db.js?v=4';
 import * as B from './bracket.js';
 import { LI, liList, liHTML, liLoad, liPut, liData, liPrepare, liShift, liClean, liStage, liZoom } from './lecup-bilder.js?v=4';
 
 // ================================================================ State
-const S = { users: {}, tournaments: [], lecup: null, bets: [], reactions: null, comments: null, me: null, ready: false, authReady: false, error: null };
+const S = { users: {}, tournaments: [], lecup: null, bets: [], reactions: null, comments: null, stories: null, me: null, ready: false, authReady: false, error: null };
 let ST = {}; // berechnete Statistiken
 const app = document.getElementById('app');
 const modalEl = document.getElementById('modal');
@@ -56,7 +56,8 @@ const TROPHY = `<svg viewBox="0 0 24 24" class="trophy"><path d="M7 3h10v3h3v2a4
 function avatar(u, size = 'md') {
   const champ = u && !u.preview && u.id === championId();
   const inner = u?.photo ? `<img src="${esc(u.photo)}" alt="" loading="lazy">` : `<span>${esc(initials(dname(u)))}</span>`;
-  return `<span class="av av-${size}${u ? '' : ' av-none'}" style="--h:${hue(u?.id)}">${u ? inner : ''}${champ ? CROWN : ''}</span>`;
+  const st = u && !u.preview && S.stories && stOf(u.id).length ? ` st-on${stUnseen(u.id) ? '' : ' seen'}" data-st="${u.id}` : '';
+  return `<span class="av av-${size}${u ? '' : ' av-none'}${st}" style="--h:${hue(u?.id)}">${u ? inner : ''}${champ ? CROWN : ''}</span>`;
 }
 
 function toast(msg, type = '') {
@@ -1222,6 +1223,8 @@ function igMention(inp) {
   };
   inp.addEventListener('input', () => { sel = 0; update(); });
   inp.addEventListener('click', update);
+  inp.addEventListener('keyup', e => { if (!['ArrowDown', 'ArrowUp', 'Enter', 'Escape', 'Tab'].includes(e.key)) update(); });
+  inp.addEventListener('compositionend', update);
   inp.addEventListener('keydown', e => {
     if (!box) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; mark(); }
@@ -1303,7 +1306,7 @@ function pageLeCup(arg) {
   LC.edit = false;
   if (arg) { const I = lcById(arg); if (I) return lcView(I, location.hash.split('/')[3]); }
   const all = lcAll(), ed = canEditLeCup();
-  let h = `<div class="ig-wrap">${igProfile(all, ed)}`;
+  let h = `<div class="ig-wrap">${stTray()}${igProfile(all, ed)}`;
   if (!all.length) h += empty('<div class="big">🎙️</div>Noch kein Beitrag veröffentlicht.', ed ? '<button class="btn" id="lc-new2">Ersten Beitrag anlegen</button>' : '');
   else h += IG.view === 'grid' ? igGrid(all) : `<div class="ig-feed">${all.map(I => igPost(I)).join('')}</div>`;
   h += '</div>';
@@ -2550,6 +2553,139 @@ async function seedDemo() {
 // ================================================================ Router
 const routes = { lecup: pageLeCup, '': pageHome, turniere: pageTurniere, turnier: pageTurnier, spieler: null, spiele: pageSpiele, profil: pageProfil, neu: pageNeu };
 
+// ---------------------------------------------------------------- Storys wie bei Instagram: 24 Stunden sichtbar, danach weg
+// Meta-Daten in „stories“ (uid, at, exp, t = Text, bg = Hintergrund, img = Bild-ID, r), das Bild einzeln in „storybilder“.
+const ST_BG = { g: 'linear-gradient(160deg,#0b3d24,#07f468)', n: 'linear-gradient(160deg,#0a1a3d,#1e63ff)', r: 'linear-gradient(160deg,#3d0a14,#ff3040)', p: 'linear-gradient(160deg,#2a0b3d,#b43dff)', k: 'linear-gradient(160deg,#111,#3a3a3a)' };
+const ST_DUR = 6000;
+const stSeenKey = () => `goatcup-st-${myUid() || 'gast'}`;
+const stSeen = () => { try { return new Set(JSON.parse(localStorage.getItem(stSeenKey()) || '[]')); } catch { return new Set(); } };
+const stMarkSeen = id => { const s = stSeen(); if (s.has(id)) return; s.add(id); try { localStorage.setItem(stSeenKey(), JSON.stringify([...s].slice(-300))); } catch {} };
+let stCache = { src: null, at: 0, by: new Map() };
+// aktive Storys je Spieler (älteste zuerst), alle 30 s neu berechnet, damit abgelaufene verschwinden
+function stByUser() {
+  if (stCache.src === S.stories && Date.now() - stCache.at < 30000) return stCache.by;
+  const by = new Map(), now = Date.now();
+  for (const s of S.stories || []) if (s.exp > now && S.users[s.uid] && !S.users[s.uid].deleted) (by.get(s.uid) || by.set(s.uid, []).get(s.uid)).push(s);
+  for (const l of by.values()) l.sort((a, b) => a.at - b.at);
+  stCache = { src: S.stories, at: now, by }; return by;
+}
+const stOf = uid => stByUser().get(uid) || [];
+const stUnseen = uid => { const seen = stSeen(); return stOf(uid).some(s => !seen.has(s.id)); };
+// Reihenfolge in der Leiste: eigene zuerst, dann ungesehene, dann die neuesten
+function stOrder() {
+  const me = myUid(), seen = stSeen();
+  return [...stByUser().keys()].sort((a, b) => (b === me) - (a === me) || stOf(b).some(s => !seen.has(s.id)) - stOf(a).some(s => !seen.has(s.id)) || stOf(b).at(-1).at - stOf(a).at(-1).at);
+}
+function stTray() {
+  if (!S.stories) return '';
+  const me = myUid(), list = stOrder().filter(u => u !== me);
+  if (!me && !list.length) return '';
+  const it = (u, label, cls, extra = '') => `<button type="button" class="st-it ${cls}" data-stu="${u.id}" aria-label="${esc(label)}">${avatar(u, 'lg')}${extra}<span>${esc(label)}</span></button>`;
+  const mine = me && S.users[me] ? `<div class="st-me">${stOf(me).length ? it(S.users[me], 'Deine Story', stUnseen(me) ? 'new' : 'seen') : `<button type="button" class="st-it" data-stnew aria-label="Story erstellen">${avatar(S.users[me], 'lg')}<span>Deine Story</span></button>`}<button type="button" class="st-plus" data-stnew aria-label="Neue Story erstellen">＋</button></div>` : '';
+  return `<div class="st-tray" role="list" aria-label="Storys">${mine}${list.map(id => it(S.users[id], dname(S.users[id]), stUnseen(id) ? 'new' : 'seen')).join('')}</div>`;
+}
+
+// --- Story ansehen: Vollbild, Fortschrittsbalken, tippen rechts/links = weiter/zurück, gedrückt halten = Pause
+function stOpen(uid) {
+  const order = stOrder(); if (!stOf(uid).length) return;
+  let ui = Math.max(0, order.indexOf(uid)), list = stOf(order[ui]), si = Math.max(0, list.findIndex(s => !stSeen().has(s.id))), t0 = 0, left = ST_DUR, timer = 0, paused = false;
+  const from = document.activeElement, el = document.createElement('div');
+  el.className = 'st-view'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  document.body.appendChild(el); document.body.classList.add('noscroll'); pageInert(true);
+  const close = () => { clearTimeout(timer); el.remove(); document.body.classList.remove('noscroll'); pageInert(false); removeEventListener('keydown', key, true); removeEventListener('hashchange', close); if (from?.isConnected) from.focus({ preventScroll: true }); render(false); };
+  const go = d => {
+    si += d;
+    if (si >= list.length) { ui++; if (ui >= order.length || !stOf(order[ui]).length) return close(); list = stOf(order[ui]); si = 0; }
+    if (si < 0) { if (ui <= 0) { si = 0; } else { ui--; list = stOf(order[ui]); si = list.length - 1; } }
+    show();
+  };
+  const run = ms => { clearTimeout(timer); t0 = performance.now(); left = ms; timer = setTimeout(() => go(1), ms); const b = el.querySelector('.st-bars i.on b'); if (b) { b.style.transition = `transform ${ms}ms linear`; b.style.transform = 'scaleX(1)'; } };
+  const pause = on => {
+    if (on === paused) return; paused = on; const b = el.querySelector('.st-bars i.on b');
+    if (on) { clearTimeout(timer); left -= performance.now() - t0; if (b) { const w = getComputedStyle(b).transform; b.style.transition = 'none'; b.style.transform = w; } }
+    else run(left);
+  };
+  function show() {
+    const s = list[si], u = S.users[s.uid], me = myUid(), mine = s.uid === me, mod = isAdmin();
+    stMarkSeen(s.id); el.setAttribute('aria-label', `Story von ${dname(u)}`);
+    el.innerHTML = `<div class="st-frame${s.img ? '' : ' txt'}" style="${s.img ? '' : `background:${ST_BG[s.bg] || ST_BG.g}`}">
+      <div class="st-bars">${list.map((x, k) => `<i class="${k < si ? 'done' : k === si ? 'on' : ''}"><b></b></i>`).join('')}</div>
+      <div class="st-head">${avatar(u, 'sm')}<b>${esc(dname(u))}</b><small>${igAgo(s.at)}</small>
+        ${mine || mod ? '<button type="button" class="st-del" aria-label="Story löschen">🗑</button>' : ''}<button type="button" class="st-x" aria-label="Schließen">✕</button></div>
+      ${s.img ? `<img class="st-img" alt="Story von ${esc(dname(u))}" draggable="false">` : ''}
+      ${s.t ? `<p class="st-t${s.img ? ' cap' : ''}">${igText(s.t)}</p>` : ''}
+      <button type="button" class="st-tap prev" aria-label="Vorherige Story"></button><button type="button" class="st-tap next" aria-label="Nächste Story"></button></div>`;
+    const img = el.querySelector('.st-img');
+    const start = () => { requestAnimationFrame(() => requestAnimationFrame(() => { if (!paused) run(ST_DUR); })); };
+    if (img) Promise.resolve(stImg(s.img)).then(src => { if (!el.isConnected || list[si] !== s) return; if (src) img.src = src; img.onload = start; if (!src) start(); }, start); else start();
+    const n = list[si + 1] || stOf(order[ui + 1])?.[0]; if (n?.img) stImg(n.img);   // nächste schon laden
+    el.querySelector('.st-x').onclick = close;
+    el.querySelector('.st-tap.prev').onclick = () => go(-1);
+    el.querySelector('.st-tap.next').onclick = () => go(1);
+    el.querySelector('.st-del')?.addEventListener('click', async () => {
+      pause(true); if (!confirm('Diese Story löschen?')) return pause(false);
+      if (await run2(() => db.delStory(s), 'Story gelöscht')) { list = list.filter(x => x !== s); if (!list.length) return close(); si = Math.min(si, list.length - 1); show(); }
+    });
+    el.querySelector('.st-x').focus({ preventScroll: true });
+  }
+  // gedrückt halten = Pause, nach unten wischen = schließen
+  let y0 = null, held = 0;
+  el.addEventListener('pointerdown', e => { if (e.target.closest('.st-x,.st-del')) return; y0 = e.clientY; held = setTimeout(() => pause(true), 180); });
+  el.addEventListener('pointerup', e => { clearTimeout(held); const dy = y0 == null ? 0 : e.clientY - y0; y0 = null; if (dy > 90) return close(); if (paused) { e.preventDefault(); setTimeout(() => pause(false), 0); } }, true);
+  el.addEventListener('click', e => { if (paused) { e.stopPropagation(); e.preventDefault(); } }, true);
+  const key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); };
+  addEventListener('keydown', key, true); addEventListener('hashchange', close);
+  show();
+}
+const run2 = (fn, ok) => run(fn, ok);
+const stImgs = new Map();
+const stImg = id => { if (!stImgs.has(id)) stImgs.set(id, Promise.resolve(db.getStoryImg(id)).then(d => /^data:image\//.test(d || '') ? d : null).catch(() => null)); return stImgs.get(id); };
+
+// --- Story erstellen: Foto (mit Text) oder nur Text auf Farbe
+function stCreate() {
+  if (!myUid()) return toast('Für eine Story bitte erst anmelden (unter Profil).', 'err');
+  const D = { src: null, r: 1, t: '', bg: 'g' };
+  showModal(`<h2>Neue Story</h2>
+    <div class="st-new"><div class="st-prev" id="st-prev"></div>
+      <div class="st-new-c">
+        <button type="button" class="btn ghost block" id="st-pic">📷 Foto wählen</button>
+        <label class="field"><span>Text <small>(optional)</small></span><textarea id="st-t" rows="3" maxlength="200" placeholder="Was gibt's Neues?"></textarea></label>
+        <div class="field"><span>Hintergrund <small>(für Storys ohne Foto)</small></span><div class="st-bgs">${Object.keys(ST_BG).map(k => `<button type="button" data-bg="${k}" style="background:${ST_BG[k]}" aria-label="Hintergrund ${k}" aria-pressed="${k === D.bg}"></button>`).join('')}</div></div>
+        <p class="hint">Die Story ist 24 Stunden lang zu sehen und löscht sich dann von selbst.</p>
+        <button type="button" class="btn block" id="st-go">Story teilen</button></div></div>`, root => {
+    const prev = () => {
+      const p = root.querySelector('#st-prev');
+      p.style.background = D.src ? '#000' : ST_BG[D.bg];
+      p.innerHTML = `${D.src ? `<img src="${D.src}" alt="Vorschau">` : ''}${D.t ? `<p class="st-t${D.src ? ' cap' : ''}">${igText(D.t)}</p>` : D.src ? '' : '<p class="st-t muted">Foto wählen oder Text schreiben</p>'}`;
+      root.querySelectorAll('[data-bg]').forEach(b => b.setAttribute('aria-pressed', b.dataset.bg === D.bg));
+      root.querySelector('#st-pic').textContent = D.src ? '📷 Anderes Foto' : '📷 Foto wählen';
+    };
+    prev();
+    root.querySelector('#st-t').oninput = e => { D.t = e.target.value; prev(); };
+    root.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => { D.bg = b.dataset.bg; prev(); });
+    root.querySelector('#st-pic').onclick = () => {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true; document.body.appendChild(inp);
+      inp.addEventListener('cancel', () => inp.remove());
+      inp.onchange = async () => { const f = inp.files[0]; inp.remove(); if (!f) return; try { const { src, r } = await liPrepare(f); D.src = src; D.r = r; prev(); } catch (e) { toast(errMsg(e), 'err'); } };
+      inp.click();
+    };
+    root.querySelector('#st-go').onclick = async e => {
+      const t = D.t.trim(); if (!D.src && !t) return toast('Bitte ein Foto wählen oder einen Text schreiben.', 'err');
+      e.currentTarget.disabled = true; e.currentTarget.textContent = '⏳ Wird geteilt …';
+      const at = Date.now();
+      if (await run(() => db.addStory({ uid: myUid(), at, exp: at + 864e5, t: t.slice(0, 200), bg: D.bg, r: +(+D.r || 1).toFixed(4) }, D.src), 'Story geteilt ✨')) closeModal();
+      else { e.currentTarget.disabled = false; e.currentTarget.textContent = 'Story teilen'; }
+    };
+  });
+}
+// Antippen eines Profilbilds mit Story-Ring öffnet die Story (außer oben im Kopf, dort geht es zum Profil)
+document.addEventListener('click', e => {
+  const n = e.target.closest('[data-stnew]'); if (n && app.contains(n)) { e.preventDefault(); return stCreate(); }
+  const t = e.target.closest('[data-stu]'); if (t && app.contains(t)) { e.preventDefault(); return stOpen(t.dataset.stu); }
+  const av = e.target.closest('.av[data-st]');
+  if (av && app.contains(av) && !av.closest('.ig-mn, .lc-ans-ed, .modal-card, label')) { e.preventDefault(); e.stopPropagation(); stOpen(av.dataset.st); }
+}, true);
+
 // ---------------------------------------------------------------- Mitteilungen: @-Erwähnungen in Le-Cup-Kommentaren
 // „Gelesen bis“ merkt sich jedes Gerät selbst (localStorage), deshalb braucht es dafür keine Datenbank-Regeln.
 const nfKey = () => `goatcup-nf-${myUid()}`;
@@ -2608,7 +2744,7 @@ function render(force = true) {
   }
   renderChrome();
   if (!S.ready) { app.innerHTML = '<div class="loading"><div class="spinner"></div></div>'; return; }
-  const now = [location.hash, S.me?.uid, S.error, S.users, S.lecup, S.ff, S.bets, ...S.tournaments], same = drawn && drawn[0] === location.hash;
+  const now = [location.hash, S.me?.uid, S.error, S.users, S.lecup, S.ff, S.bets, S.stories, ...S.tournaments], same = drawn && drawn[0] === location.hash;
   if (!force && same && !location.hash.startsWith('#/lecup') && now.length === drawn.length && now.every((x, i) => x === drawn[i])) return;
   if (force || !same) drawnAt = performance.now();
   drawn = now;
@@ -2641,7 +2777,7 @@ document.addEventListener('click', e => {
 
 render();
 initDB(
-  data => { S.users = data.users; S.tournaments = data.tournaments; S.lecup = data.lecup || null; S.ff = data.ff || null; S.bets = data.bets || []; S.reactions = data.reactions || null; S.comments = data.comments || null; S.error = data.error || null; S.ready = true; render(false); },
+  data => { S.users = data.users; S.tournaments = data.tournaments; S.lecup = data.lecup || null; S.ff = data.ff || null; S.bets = data.bets || []; S.reactions = data.reactions || null; S.comments = data.comments || null; S.stories = data.stories || null; S.error = data.error || null; S.ready = true; render(false); },
   me => { S.me = me; S.authReady = true; render(false); }
 ).catch(e => { S.ready = true; S.error = 'Datenbank konnte nicht geladen werden: ' + errMsg(e); render(); });
 if (DEMO) window.__celebrate = (tid, before) => celebrate(S.tournaments.find(x => x.id === tid), before);   // nur Demo: Siegerehrung testen
