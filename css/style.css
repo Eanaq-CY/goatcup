@@ -1793,3 +1793,16 @@ body.noscroll #app *, body.noscroll #app *::before, body.noscroll #app *::after 
 .ig-cmbox .ig-c { padding: 0 12px; }
 .ig-cmbox .ig-form { margin: 10px 12px 0; }
 .ig-cmbox > .ig-form:first-child { margin-top: -4px; border-top: 0; padding-top: 0; }
+
+/* @-Erwähnung: Spielerauswahl über dem Kommentarfeld */
+.ig-form { position: relative; }
+.ig-mn { position: absolute; left: -6px; right: -6px; bottom: calc(100% + 6px); z-index: 20; max-height: 288px; overflow-y: auto; overscroll-behavior: contain; padding: 6px;
+  border-radius: 14px; border: 1px solid var(--line2); background: var(--card2); box-shadow: 0 14px 36px rgba(0, 0, 0, .65); transform-origin: bottom left; animation: rxIn .14s var(--ease-out); }
+.ig-mn button { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); text-align: left; }
+.ig-mn button[aria-selected="true"] { background: rgba(var(--accent-rgb), .14); }
+@media (hover: hover) { .ig-mn button:hover { background: rgba(255, 255, 255, .06); } .ig-mn button[aria-selected="true"]:hover { background: rgba(var(--accent-rgb), .18); } }
+.ig-mn span { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.ig-mn b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ig-mn small { font-size: 12px; color: var(--muted); }
+.ig-post:has(.ig-mn) { overflow: visible; }
+@media (prefers-reduced-motion: reduce) { .ig-mn { animation: none; } }

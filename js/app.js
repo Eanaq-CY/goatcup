@@ -1192,6 +1192,44 @@ function igViewer(I, start = 0) {
   el.addEventListener('click', e => { if (e.target === el) close(); });
   el.querySelector('.ig-view-x').focus();
 }
+// @-Erwähnung: beim Tippen von @… erscheint eine Spielerauswahl über dem Kommentarfeld
+let igMnN = 0;
+function igMention(inp) {
+  const form = inp.closest('form'), id = `ig-mn-${++igMnN}`;
+  let box = null, items = [], sel = 0, start = -1;
+  inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-autocomplete', 'list'); inp.setAttribute('aria-expanded', 'false'); inp.setAttribute('aria-controls', id);
+  const close = () => { box?.remove(); box = null; items = []; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); };
+  const find = () => { const v = inp.value.slice(0, inp.selectionStart ?? inp.value.length), m = v.match(/(^|\s)@([^\s@]{0,30})$/); return m ? { q: nfNorm(m[2]), at: v.length - m[2].length - 1 } : null; };
+  const pick = u => {
+    const tag = `@${dname(u).replace(/\s+/g, '')} `, end = inp.selectionStart ?? inp.value.length;
+    inp.value = inp.value.slice(0, start) + tag + inp.value.slice(end);
+    const p = start + tag.length; close(); inp.focus(); inp.setSelectionRange(p, p); inp.dispatchEvent(new Event('input'));
+  };
+  const mark = () => box?.querySelectorAll('[role=option]').forEach((b, k) => { b.setAttribute('aria-selected', k === sel); if (k === sel) { inp.setAttribute('aria-activedescendant', b.id); b.scrollIntoView({ block: 'nearest' }); } });
+  const update = () => {
+    const r = find(); if (!r) return close();
+    start = r.at; const me = myUid();
+    const hit = u => { const n = nfNorm(dname(u)), un = nfNorm(u.username); return !r.q ? 1 : n.startsWith(r.q) || un.startsWith(r.q) ? 2 : n.includes(r.q) || un.includes(r.q) ? 1 : 0; };
+    items = lcUsers().filter(u => u.id !== me).map(u => [u, hit(u)]).filter(x => x[1]).sort((a, b) => b[1] - a[1] || dname(a[0]).localeCompare(dname(b[0]))).slice(0, 6).map(x => x[0]);
+    if (!items.length) return close();
+    sel = Math.min(sel, items.length - 1);
+    if (!box) { box = document.createElement('div'); box.className = 'ig-mn'; box.id = id; box.setAttribute('role', 'listbox'); box.setAttribute('aria-label', 'Spieler erwähnen');
+      box.addEventListener('pointerdown', e => e.preventDefault());   // Fokus bleibt im Feld, die Tastatur bleibt offen
+      box.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) pick(items[+b.dataset.i]); });
+      form.appendChild(box); inp.setAttribute('aria-expanded', 'true'); }
+    box.innerHTML = items.map((u, k) => `<button type="button" role="option" id="${id}-${k}" data-i="${k}" tabindex="-1">${avatar(u, 'sm')}<span><b>${esc(dname(u))}</b><small>${u.username ? '@' + esc(u.username) : 'Gastspieler'}</small></span></button>`).join('');
+    mark();
+  };
+  inp.addEventListener('input', () => { sel = 0; update(); });
+  inp.addEventListener('click', update);
+  inp.addEventListener('keydown', e => {
+    if (!box) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; mark(); }
+    else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(items[sel]); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+  });
+  inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) close(); }, 120));
+}
 function igMount() {
   app.querySelectorAll('.ig-media, .ig-cell').forEach(el => igIO ? igIO.observe(el) : liLoad(el, db.getLcImg));
   requestAnimationFrame(() => igFit(app));
@@ -1250,6 +1288,7 @@ function igMount() {
   app.querySelectorAll('[data-cform]').forEach(f => {
     const inp = f.querySelector('input'), send = f.querySelector('button');
     inp.oninput = () => { send.disabled = !inp.value.trim(); };
+    igMention(inp);
     f.onsubmit = async e => {
       e.preventDefault(); const t = inp.value.trim().slice(0, 500); if (!t || !myUid()) return;
       send.disabled = true;
