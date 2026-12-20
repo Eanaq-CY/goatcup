@@ -56,8 +56,7 @@ const TROPHY = `<svg viewBox="0 0 24 24" class="trophy"><path d="M7 3h10v3h3v2a4
 function avatar(u, size = 'md') {
   const champ = u && !u.preview && u.id === championId();
   const inner = u?.photo ? `<img src="${esc(u.photo)}" alt="" loading="lazy">` : `<span>${esc(initials(dname(u)))}</span>`;
-  const st = u && !u.preview && S.stories && stOf(u.id).length ? ` st-on${stUnseen(u.id) ? '' : ' seen'}" data-st="${u.id}` : '';
-  return `<span class="av av-${size}${u ? '' : ' av-none'}${st}" style="--h:${hue(u?.id)}">${u ? inner : ''}${champ ? CROWN : ''}</span>`;
+  return `<span class="av av-${size}${u ? '' : ' av-none'}" style="--h:${hue(u?.id)}">${u ? inner : ''}${champ ? CROWN : ''}</span>`;
 }
 
 function toast(msg, type = '') {
@@ -1002,7 +1001,6 @@ const IGI = {
   edit: igSvg('<path d="M4 20h4L19.5 8.5a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'),
 };
 const IG_FLAG = '<svg class="lc-flag" viewBox="0 0 3 2" role="img" aria-label="Frankreich"><path fill="#002654" d="M0 0h1v2H0z"/><path fill="#fff" d="M1 0h1v2H1z"/><path fill="#ce1126" d="M2 0h1v2H2z"/></svg>';
-const igAv = (cls = '') => `<span class="ig-av ${cls}" aria-hidden="true"><span>🎙️</span></span>`;
 const igComments = iid => (S.comments || []).filter(c => c.iid === iid && S.users[c.uid] && !S.users[c.uid].deleted && typeof c.t === 'string').sort((a, b) => (a.at || 0) - (b.at || 0));
 const igAgo = at => {
   const s = (Date.now() - at) / 1000, d = Math.floor(s / 86400);
@@ -1107,7 +1105,7 @@ function igProfile(all, ed) {
   const stat = (n, a, b) => `<div><b>${n}</b><span>${n === 1 ? a : b}</span></div>`;
   return `<section class="ig-prof"><div class="ig-top">${igAv()}<div class="ig-stats">${stat(all.length, 'Beitrag', 'Beiträge')}${S.comments ? stat(nc, 'Kommentar', 'Kommentare') : ''}${S.reactions ? stat(nr, 'Reaktion', 'Reaktionen') : ''}</div></div>
     <div class="ig-bio"><h1>Le Cup</h1><div class="lc-byline">by <b>${LC_ROLE}</b> ${IG_FLAG}</div><p>Interviews, Stimmen und Geschichten rund um den Goatcup 🎙️🏆</p></div>
-    ${ed ? '<div class="ig-btns"><button class="btn sm" id="lc-new">＋ Neuer Beitrag</button></div>' : ''}
+    ${ed ? `<div class="ig-btns"><button class="btn sm" id="lc-new">＋ Neuer Beitrag</button>${S.stories ? '<button class="btn sm ghost" data-stnew>＋ Story</button>' : ''}</div>` : ''}
     ${all.length ? `<div class="ig-tabs" role="tablist" aria-label="Ansicht">${[['feed', 'Beiträge untereinander'], ['grid', 'Raster']].map(([v, l]) => `<button type="button" role="tab" data-igv="${v}" aria-selected="${IG.view === v}" aria-label="${l}">${IGI[v]}</button>`).join('')}</div>` : ''}</section>`;
 }
 function igGrid(all) {
@@ -1306,7 +1304,7 @@ function pageLeCup(arg) {
   LC.edit = false;
   if (arg) { const I = lcById(arg); if (I) return lcView(I, location.hash.split('/')[3]); }
   const all = lcAll(), ed = canEditLeCup();
-  let h = `<div class="ig-wrap">${stTray()}${igProfile(all, ed)}`;
+  let h = `<div class="ig-wrap">${igProfile(all, ed)}`;
   if (!all.length) h += empty('<div class="big">🎙️</div>Noch kein Beitrag veröffentlicht.', ed ? '<button class="btn" id="lc-new2">Ersten Beitrag anlegen</button>' : '');
   else h += IG.view === 'grid' ? igGrid(all) : `<div class="ig-feed">${all.map(I => igPost(I)).join('')}</div>`;
   h += '</div>';
@@ -2553,52 +2551,37 @@ async function seedDemo() {
 // ================================================================ Router
 const routes = { lecup: pageLeCup, '': pageHome, turniere: pageTurniere, turnier: pageTurnier, spieler: null, spiele: pageSpiele, profil: pageProfil, neu: pageNeu };
 
-// ---------------------------------------------------------------- Storys wie bei Instagram: 24 Stunden sichtbar, danach weg
-// Meta-Daten in „stories“ (uid, at, exp, t = Text, bg = Hintergrund, img = Bild-ID, r), das Bild einzeln in „storybilder“.
+// ---------------------------------------------------------------- Storys von Le Cup (wie bei Instagram): 24 Stunden sichtbar, danach weg
+// Posten dürfen nur Admins und Jean-Remy Cornemuse. Die Story hängt am Le-Cup-Profilbild (Ring), nicht an einzelnen Spielern.
+// Meta-Daten in „stories“ (uid = wer gepostet hat, at, exp, t = Text, bg = Hintergrund, img = Bild-ID, r), das Bild einzeln in „storybilder“.
 const ST_BG = { g: 'linear-gradient(160deg,#0b3d24,#07f468)', n: 'linear-gradient(160deg,#0a1a3d,#1e63ff)', r: 'linear-gradient(160deg,#3d0a14,#ff3040)', p: 'linear-gradient(160deg,#2a0b3d,#b43dff)', k: 'linear-gradient(160deg,#111,#3a3a3a)' };
 const ST_DUR = 6000;
 const stSeenKey = () => `goatcup-st-${myUid() || 'gast'}`;
 const stSeen = () => { try { return new Set(JSON.parse(localStorage.getItem(stSeenKey()) || '[]')); } catch { return new Set(); } };
 const stMarkSeen = id => { const s = stSeen(); if (s.has(id)) return; s.add(id); try { localStorage.setItem(stSeenKey(), JSON.stringify([...s].slice(-300))); } catch {} };
-let stCache = { src: null, at: 0, by: new Map() };
-// aktive Storys je Spieler (älteste zuerst), alle 30 s neu berechnet, damit abgelaufene verschwinden
-function stByUser() {
-  if (stCache.src === S.stories && Date.now() - stCache.at < 30000) return stCache.by;
-  const by = new Map(), now = Date.now();
-  for (const s of S.stories || []) if (s.exp > now && S.users[s.uid] && !S.users[s.uid].deleted) (by.get(s.uid) || by.set(s.uid, []).get(s.uid)).push(s);
-  for (const l of by.values()) l.sort((a, b) => a.at - b.at);
-  stCache = { src: S.stories, at: now, by }; return by;
+let stCache = { src: null, at: 0, list: [] };
+// aktive Storys (älteste zuerst), alle 30 s neu berechnet, damit abgelaufene verschwinden
+function stList() {
+  if (stCache.src === S.stories && Date.now() - stCache.at < 30000) return stCache.list;
+  const now = Date.now(), list = (S.stories || []).filter(s => s.exp > now).sort((a, b) => a.at - b.at);
+  stCache = { src: S.stories, at: now, list }; return list;
 }
-const stOf = uid => stByUser().get(uid) || [];
-const stUnseen = uid => { const seen = stSeen(); return stOf(uid).some(s => !seen.has(s.id)); };
-// Reihenfolge in der Leiste: eigene zuerst, dann ungesehene, dann die neuesten
-function stOrder() {
-  const me = myUid(), seen = stSeen();
-  return [...stByUser().keys()].sort((a, b) => (b === me) - (a === me) || stOf(b).some(s => !seen.has(s.id)) - stOf(a).some(s => !seen.has(s.id)) || stOf(b).at(-1).at - stOf(a).at(-1).at);
-}
-function stTray() {
-  if (!S.stories) return '';
-  const me = myUid(), list = stOrder().filter(u => u !== me);
-  if (!me && !list.length) return '';
-  const it = (u, label, cls, extra = '') => `<button type="button" class="st-it ${cls}" data-stu="${u.id}" aria-label="${esc(label)}">${avatar(u, 'lg')}${extra}<span>${esc(label)}</span></button>`;
-  const mine = me && S.users[me] ? `<div class="st-me">${stOf(me).length ? it(S.users[me], 'Deine Story', stUnseen(me) ? 'new' : 'seen') : `<button type="button" class="st-it" data-stnew aria-label="Story erstellen">${avatar(S.users[me], 'lg')}<span>Deine Story</span></button>`}<button type="button" class="st-plus" data-stnew aria-label="Neue Story erstellen">＋</button></div>` : '';
-  return `<div class="st-tray" role="list" aria-label="Storys">${mine}${list.map(id => it(S.users[id], dname(S.users[id]), stUnseen(id) ? 'new' : 'seen')).join('')}</div>`;
+const stUnseen = () => { const seen = stSeen(); return stList().some(s => !seen.has(s.id)); };
+// Le-Cup-Profilbild: mit Ring, solange es eine Story gibt (grün = neu, grau = gesehen); Antippen öffnet sie
+function igAv(cls = '') {
+  const on = S.stories && stList().length;
+  return `<span class="ig-av ${cls}${on ? ` st-on${stUnseen() ? '' : ' seen'}` : ''}"${on ? ' data-stl role="button" tabindex="0" aria-label="Le-Cup-Story ansehen"' : ' aria-hidden="true"'}><span>🎙️</span></span>`;
 }
 
 // --- Story ansehen: Vollbild, Fortschrittsbalken, tippen rechts/links = weiter/zurück, gedrückt halten = Pause
-function stOpen(uid) {
-  const order = stOrder(); if (!stOf(uid).length) return;
-  let ui = Math.max(0, order.indexOf(uid)), list = stOf(order[ui]), si = Math.max(0, list.findIndex(s => !stSeen().has(s.id))), t0 = 0, left = ST_DUR, timer = 0, paused = false;
+function stOpen() {
+  let list = stList(); if (!list.length) return;
+  let si = Math.max(0, list.findIndex(s => !stSeen().has(s.id))), t0 = 0, left = ST_DUR, timer = 0, paused = false;
   const from = document.activeElement, el = document.createElement('div');
-  el.className = 'st-view'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  el.className = 'st-view'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Le-Cup-Story');
   document.body.appendChild(el); document.body.classList.add('noscroll'); pageInert(true);
   const close = () => { clearTimeout(timer); el.remove(); document.body.classList.remove('noscroll'); pageInert(false); removeEventListener('keydown', key, true); removeEventListener('hashchange', close); if (from?.isConnected) from.focus({ preventScroll: true }); render(false); };
-  const go = d => {
-    si += d;
-    if (si >= list.length) { ui++; if (ui >= order.length || !stOf(order[ui]).length) return close(); list = stOf(order[ui]); si = 0; }
-    if (si < 0) { if (ui <= 0) { si = 0; } else { ui--; list = stOf(order[ui]); si = list.length - 1; } }
-    show();
-  };
+  const go = d => { si += d; if (si >= list.length) return close(); if (si < 0) si = 0; show(); };
   const run = ms => { clearTimeout(timer); t0 = performance.now(); left = ms; timer = setTimeout(() => go(1), ms); const b = el.querySelector('.st-bars i.on b'); if (b) { b.style.transition = `transform ${ms}ms linear`; b.style.transform = 'scaleX(1)'; } };
   const pause = on => {
     if (on === paused) return; paused = on; const b = el.querySelector('.st-bars i.on b');
@@ -2606,25 +2589,25 @@ function stOpen(uid) {
     else run(left);
   };
   function show() {
-    const s = list[si], u = S.users[s.uid], me = myUid(), mine = s.uid === me, mod = isAdmin();
-    stMarkSeen(s.id); el.setAttribute('aria-label', `Story von ${dname(u)}`);
+    const s = list[si];
+    stMarkSeen(s.id);
     el.innerHTML = `<div class="st-frame${s.img ? '' : ' txt'}" style="${s.img ? '' : `background:${ST_BG[s.bg] || ST_BG.g}`}">
       <div class="st-bars">${list.map((x, k) => `<i class="${k < si ? 'done' : k === si ? 'on' : ''}"><b></b></i>`).join('')}</div>
-      <div class="st-head">${avatar(u, 'sm')}<b>${esc(dname(u))}</b><small>${igAgo(s.at)}</small>
-        ${mine || mod ? '<button type="button" class="st-del" aria-label="Story löschen">🗑</button>' : ''}<button type="button" class="st-x" aria-label="Schließen">✕</button></div>
-      ${s.img ? `<img class="st-img" alt="Story von ${esc(dname(u))}" draggable="false">` : ''}
+      <div class="st-head"><span class="ig-av sm"><span>🎙️</span></span><b>lecup ${IG_FLAG}</b><small>${igAgo(s.at)}</small>
+        ${canEditLeCup() ? '<button type="button" class="st-del" aria-label="Story löschen">🗑</button>' : ''}<button type="button" class="st-x" aria-label="Schließen">✕</button></div>
+      ${s.img ? '<img class="st-img" alt="Le-Cup-Story" draggable="false">' : ''}
       ${s.t ? `<p class="st-t${s.img ? ' cap' : ''}">${igText(s.t)}</p>` : ''}
       <button type="button" class="st-tap prev" aria-label="Vorherige Story"></button><button type="button" class="st-tap next" aria-label="Nächste Story"></button></div>`;
     const img = el.querySelector('.st-img');
     const start = () => { requestAnimationFrame(() => requestAnimationFrame(() => { if (!paused) run(ST_DUR); })); };
-    if (img) Promise.resolve(stImg(s.img)).then(src => { if (!el.isConnected || list[si] !== s) return; if (src) img.src = src; img.onload = start; if (!src) start(); }, start); else start();
-    const n = list[si + 1] || stOf(order[ui + 1])?.[0]; if (n?.img) stImg(n.img);   // nächste schon laden
+    if (img) stImg(s.img).then(src => { if (!el.isConnected || list[si] !== s) return; if (src) { img.onload = start; img.src = src; } else start(); }); else start();
+    if (list[si + 1]?.img) stImg(list[si + 1].img);   // nächste schon laden
     el.querySelector('.st-x').onclick = close;
     el.querySelector('.st-tap.prev').onclick = () => go(-1);
     el.querySelector('.st-tap.next').onclick = () => go(1);
     el.querySelector('.st-del')?.addEventListener('click', async () => {
       pause(true); if (!confirm('Diese Story löschen?')) return pause(false);
-      if (await run2(() => db.delStory(s), 'Story gelöscht')) { list = list.filter(x => x !== s); if (!list.length) return close(); si = Math.min(si, list.length - 1); show(); }
+      if (await run2(() => db.delStory(s), 'Story gelöscht')) { list = list.filter(x => x !== s); if (!list.length) return close(); si = Math.min(si, list.length - 1); paused = false; show(); }
     });
     el.querySelector('.st-x').focus({ preventScroll: true });
   }
@@ -2641,17 +2624,17 @@ const run2 = (fn, ok) => run(fn, ok);
 const stImgs = new Map();
 const stImg = id => { if (!stImgs.has(id)) stImgs.set(id, Promise.resolve(db.getStoryImg(id)).then(d => /^data:image\//.test(d || '') ? d : null).catch(() => null)); return stImgs.get(id); };
 
-// --- Story erstellen: Foto (mit Text) oder nur Text auf Farbe
+// --- Story erstellen (nur Le Cup): Foto (mit Text) oder nur Text auf Farbe
 function stCreate() {
-  if (!myUid()) return toast('Für eine Story bitte erst anmelden (unter Profil).', 'err');
+  if (!canEditLeCup()) return toast('Storys postet nur Le Cup.', 'err');
   const D = { src: null, r: 1, t: '', bg: 'g' };
-  showModal(`<h2>Neue Story</h2>
+  showModal(`<h2>Neue Le-Cup-Story</h2>
     <div class="st-new"><div class="st-prev" id="st-prev"></div>
       <div class="st-new-c">
         <button type="button" class="btn ghost block" id="st-pic">📷 Foto wählen</button>
         <label class="field"><span>Text <small>(optional)</small></span><textarea id="st-t" rows="3" maxlength="200" placeholder="Was gibt's Neues?"></textarea></label>
         <div class="field"><span>Hintergrund <small>(für Storys ohne Foto)</small></span><div class="st-bgs">${Object.keys(ST_BG).map(k => `<button type="button" data-bg="${k}" style="background:${ST_BG[k]}" aria-label="Hintergrund ${k}" aria-pressed="${k === D.bg}"></button>`).join('')}</div></div>
-        <p class="hint">Die Story ist 24 Stunden lang zu sehen und löscht sich dann von selbst.</p>
+        <p class="hint">Die Story ist 24 Stunden lang am Le-Cup-Profilbild zu sehen und löscht sich dann von selbst. Alle Spieler bekommen eine Mitteilung an der 🔔 Glocke.</p>
         <button type="button" class="btn block" id="st-go">Story teilen</button></div></div>`, root => {
     const prev = () => {
       const p = root.querySelector('#st-prev');
@@ -2670,46 +2653,59 @@ function stCreate() {
       inp.click();
     };
     root.querySelector('#st-go').onclick = async e => {
-      const t = D.t.trim(); if (!D.src && !t) return toast('Bitte ein Foto wählen oder einen Text schreiben.', 'err');
-      e.currentTarget.disabled = true; e.currentTarget.textContent = '⏳ Wird geteilt …';
+      const t = D.t.trim(), b = e.currentTarget; if (!D.src && !t) return toast('Bitte ein Foto wählen oder einen Text schreiben.', 'err');
+      b.disabled = true; b.textContent = '⏳ Wird geteilt …';
       const at = Date.now();
       if (await run(() => db.addStory({ uid: myUid(), at, exp: at + 864e5, t: t.slice(0, 200), bg: D.bg, r: +(+D.r || 1).toFixed(4) }, D.src), 'Story geteilt ✨')) closeModal();
-      else { e.currentTarget.disabled = false; e.currentTarget.textContent = 'Story teilen'; }
+      else { b.disabled = false; b.textContent = 'Story teilen'; }
     };
   });
 }
-// Antippen eines Profilbilds mit Story-Ring öffnet die Story (außer oben im Kopf, dort geht es zum Profil)
 document.addEventListener('click', e => {
   const n = e.target.closest('[data-stnew]'); if (n && app.contains(n)) { e.preventDefault(); return stCreate(); }
-  const t = e.target.closest('[data-stu]'); if (t && app.contains(t)) { e.preventDefault(); return stOpen(t.dataset.stu); }
-  const av = e.target.closest('.av[data-st]');
-  if (av && app.contains(av) && !av.closest('.ig-mn, .lc-ans-ed, .modal-card, label')) { e.preventDefault(); e.stopPropagation(); stOpen(av.dataset.st); }
+  const t = e.target.closest('[data-stl]'); if (t && app.contains(t)) { e.preventDefault(); e.stopPropagation(); return stOpen(); }
 }, true);
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-stl]')) { e.preventDefault(); stOpen(); } });
 
 // ---------------------------------------------------------------- Mitteilungen: @-Erwähnungen in Le-Cup-Kommentaren
 // „Gelesen bis“ merkt sich jedes Gerät selbst (localStorage), deshalb braucht es dafür keine Datenbank-Regeln.
 const nfKey = () => `goatcup-nf-${myUid()}`;
 const nfSeen = () => { try { return +localStorage.getItem(nfKey()) || 0; } catch { return 0; } };
 const nfNorm = t => String(t || '').toLowerCase().replace(/\s+/g, '');
+// Einträge: Erwähnungen (immer), neue Storys anderer Spieler (solange sichtbar), neue Le-Cup-Beiträge (letzte 7 Tage)
 function nfList() {
-  const me = myUid(), u = me && S.users[me]; if (!u || !S.comments) return [];
-  const names = new Set([nfNorm(dname(u)), nfNorm(u.username)].filter(Boolean));
-  return S.comments.filter(c => c.uid !== me && S.users[c.uid] && lcById(c.iid) && [...String(c.t || '').matchAll(/@([^\s@]{1,30})/g)].some(m => names.has(nfNorm(m[1]).replace(/[.,!?:;)]+$/, ''))))
-    .sort((a, b) => (b.at || 0) - (a.at || 0));
+  const me = myUid(), u = me && S.users[me]; if (!u) return [];
+  const names = new Set([nfNorm(dname(u)), nfNorm(u.username)].filter(Boolean)), out = [];
+  for (const c of S.comments || []) {
+    const I = lcById(c.iid), w = S.users[c.uid];
+    if (c.uid === me || !w || !I || ![...String(c.t || '').matchAll(/@([^\s@]{1,30})/g)].some(m => names.has(nfNorm(m[1]).replace(/[.,!?:;)]+$/, '')))) continue;
+    out.push({ at: c.at || 0, u: w, href: `#/lecup/${I.id}/kommentare`, html: `<b>${esc(dname(w))}</b> hat dich in einem Kommentar zu „${esc(lcTitle(I))}“ erwähnt: <q>${igText(c.t)}</q>` });
+  }
+  const sl = S.stories && !canEditLeCup() ? stList() : [];
+  if (sl.length) { const last = sl[sl.length - 1]; out.push({ at: last.at, story: true, html: `<b>Le Cup</b> hat ${sl.length > 1 ? `${sl.length} Storys` : 'eine neue Story'} gepostet${last.t ? `: <q>${igText(last.t)}</q>` : '.'}` }); }
+  const week = Date.now() - 7 * 864e5;
+  for (const I of lcAll()) if ((I.createdAt || 0) > week && !canEditLeCup())
+    out.push({ at: I.createdAt, post: true, href: `#/lecup/${I.id}`, html: `Neuer Beitrag in <b>Le Cup</b>: „${esc(lcTitle(I))}“` });
+  return out.sort((a, b) => b.at - a.at).slice(0, 40);
 }
 function nfChrome() {
+  document.querySelector('.tabbar a[data-k="lecup"]')?.classList.toggle('st-dot', !!(S.stories && stUnseen()));
   const b = document.getElementById('nf-btn'); if (!b) return;
-  const show = !!(myUid() && S.comments); b.hidden = !show; if (!show) return;
-  const n = nfList().filter(c => (c.at || 0) > nfSeen()).length;
+  const show = !!myUid(); b.hidden = !show; if (!show) return;
+  const n = nfList().filter(x => x.at > nfSeen()).length;
   b.innerHTML = `${igSvg('<path d="M6 9a6 6 0 0 1 12 0c0 4.5 2 6.5 2 6.5H4S6 13.5 6 9M10 19.5a2 2 0 0 0 4 0"/>')}${n ? `<b>${n > 9 ? '9+' : n}</b>` : ''}`;
   b.setAttribute('aria-label', n ? `Mitteilungen, ${n} neu` : 'Mitteilungen');
 }
 function nfOpen() {
   const list = nfList(), seen = nfSeen();
-  showModal(`<h2>Mitteilungen</h2>${list.length ? `<div class="nf-list">${list.map(c => { const u = S.users[c.uid], I = lcById(c.iid);
-    return `<a class="nf-it${(c.at || 0) > seen ? ' new' : ''}" href="#/lecup/${I.id}/kommentare">${avatar(u, 'sm')}<span><b>${esc(dname(u))}</b> hat dich in einem Kommentar zu „${esc(lcTitle(I))}“ erwähnt: <q>${igText(c.t)}</q><small>${igAgo(c.at || 0)}</small></span></a>`; }).join('')}</div>`
-    : '<p class="hint">Noch keine Mitteilungen. Wenn dich jemand in einem Kommentar mit @Name erwähnt, siehst du es hier.</p>'}`,
-  root => root.querySelectorAll('.nf-it').forEach(a => a.addEventListener('click', () => closeModal())));
+  showModal(`<h2>Mitteilungen</h2>${list.length ? `<div class="nf-list">${list.map((x, k) => {
+      const pic = x.post || x.story ? '<span class="ig-av nf-av" aria-hidden="true"><span>🎙️</span></span>' : avatar(x.u, 'sm'), body = `${pic}<span>${x.html}<small>${igAgo(x.at)}</small></span>`, cls = `nf-it${x.at > seen ? ' new' : ''}`;
+      return x.story ? `<button type="button" class="${cls}" data-nfst>${body}</button>` : `<a class="${cls}" href="${x.href}">${body}</a>`; }).join('')}</div>`
+    : '<p class="hint">Noch keine Mitteilungen. Hier erscheinen neue Beiträge, neue Storys und wenn dich jemand mit @Name erwähnt.</p>'}`,
+  root => {
+    root.querySelectorAll('a.nf-it').forEach(a => a.addEventListener('click', () => closeModal()));
+    root.querySelectorAll('[data-nfst]').forEach(b => b.onclick = () => { closeModal(); setTimeout(stOpen, 200); });
+  });
   try { localStorage.setItem(nfKey(), String(Date.now())); } catch {}
   nfChrome();
 }

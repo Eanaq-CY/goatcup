@@ -86,11 +86,11 @@ service cloud.firestore {
       allow delete: if isAdmin() || isReporter() || (request.auth != null && resource.data.uid == request.auth.uid);
     }
 
-    // Storys: 24 Stunden sichtbar. Jeder angemeldete Spieler postet nur unter eigenem Namen;
-    // löschen dürfen der Verfasser, Admins – und jeder Angemeldete, sobald die Story abgelaufen ist (automatisches Aufräumen).
+    // Storys von Le Cup: 24 Stunden sichtbar. Posten dürfen nur Admins und Jean-Remy Cornemuse (unter eigener uid);
+    // löschen dürfen Admins und Jean-Remy Cornemuse – und jeder Angemeldete, sobald die Story abgelaufen ist (automatisches Aufräumen).
     match /stories/{id} {
       allow read: if true;
-      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+      allow create: if (isAdmin() || isReporter()) && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'at', 'exp', 't', 'bg', 'img', 'r'])
         && request.resource.data.at is number && request.resource.data.exp is number
         && request.resource.data.at > request.time.toMillis() - 600000 && request.resource.data.at < request.time.toMillis() + 600000
@@ -99,15 +99,15 @@ service cloud.firestore {
         && request.resource.data.bg is string && request.resource.data.bg.size() <= 2
         && request.resource.data.img is string && request.resource.data.img.size() <= 40
         && request.resource.data.r is number;
-      allow delete: if request.auth != null && (resource.data.uid == request.auth.uid || isAdmin() || resource.data.exp < request.time.toMillis());
+      allow delete: if isAdmin() || isReporter() || (request.auth != null && resource.data.exp < request.time.toMillis());
     }
     match /storybilder/{id} {
       allow get: if true;
-      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+      allow create: if (isAdmin() || isReporter()) && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['d', 'uid', 'exp'])
         && request.resource.data.d is string && request.resource.data.d.size() < 900000 && request.resource.data.d[0:11] == 'data:image/'
         && request.resource.data.exp is number && request.resource.data.exp < request.time.toMillis() + 90000000;
-      allow delete: if request.auth != null && (resource.data.uid == request.auth.uid || isAdmin() || resource.data.exp < request.time.toMillis());
+      allow delete: if isAdmin() || isReporter() || (request.auth != null && resource.data.exp < request.time.toMillis());
     }
 
     // Emoji-Reaktionen (Le Cup): ein Dokument pro Spieler, jeder darf lesen, jeder schreibt nur sein eigenes
