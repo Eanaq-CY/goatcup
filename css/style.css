@@ -1599,10 +1599,16 @@ body.noscroll #app *, body.noscroll #app *::before, body.noscroll #app *::after 
 .ig-prof { margin: 4px 0 0; }
 .ig-top { display: flex; align-items: center; gap: 20px; }
 .ig-av { flex: none; display: grid; place-items: center; width: 86px; height: 86px; padding: 3px; border-radius: 50%; background: var(--line); }
-.ig-av.st-on { cursor: pointer; background: conic-gradient(from 200deg, var(--gold), var(--gold2), #fff, var(--gold)); }
+/* neue Story: bunter Instagram-Ring, der sich langsam dreht und sanft pulsiert */
+@property --sta { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+.ig-av.st-on { cursor: pointer; background: conic-gradient(from var(--sta), #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5, #d62976, #feda75);
+  animation: stSpin 4s linear infinite, stGlow 2s ease-in-out infinite; }
+@keyframes stSpin { to { --sta: 360deg; } }
+@keyframes stGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(214, 41, 118, 0); } 50% { box-shadow: 0 0 14px 2px rgba(214, 41, 118, .55); } }
+.ig-av.st-on.seen { animation: none; }
 .ig-av.st-on.seen { background: var(--line2); }
 .tabbar a.st-dot span { position: relative; }
-.tabbar a.st-dot span::after { content: ''; position: absolute; top: -3px; right: -9px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px #0b0c0b; }
+.tabbar a.st-dot span::after { content: ''; position: absolute; top: -3px; right: -9px; width: 7px; height: 7px; border-radius: 50%; background: linear-gradient(135deg, #fa7e1e, #d62976 55%, #962fbf); box-shadow: 0 0 0 2px #0b0c0b; }
 .ig-av > span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; border: 3px solid var(--bg); background: #101a13; font-size: 36px; line-height: 1; }
 .ig-av.sm { width: 38px; height: 38px; padding: 2px; }
 .ig-av.sm > span { border-width: 2px; font-size: 16px; }
@@ -1851,3 +1857,4 @@ button.nf-it { width: 100%; border: 0; background: none; text-align: left; }
 button.nf-it.new { background: rgba(var(--accent-rgb), .08); }
 .nf-it .ig-av.nf-av { width: 32px; height: 32px; padding: 2px; }
 .nf-it .ig-av.nf-av > span { border-width: 2px; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .ig-av.st-on { animation: none; } }
