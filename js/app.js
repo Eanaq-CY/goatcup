@@ -61,19 +61,40 @@ function avatar(u, size = 'md') {
 
 function toast(msg, type = '') {
   const el = document.getElementById('toast');
+  el.setAttribute('aria-live', type === 'err' ? 'assertive' : 'polite');
   el.textContent = msg; el.className = 'show ' + type;
   clearTimeout(toast.t); toast.t = setTimeout(() => el.className = '', 2800);
 }
 
+// Fokus merken und wiederfinden, auch wenn die Seite dazwischen neu gezeichnet wurde
+const FOCUSABLE = 'a[href],button,summary,input,select,textarea,[tabindex]';
+const focusKey = el => { if (!el || !app.contains(el)) return null; return { i: [...app.querySelectorAll(FOCUSABLE)].indexOf(el), tag: el.tagName, txt: el.textContent.trim() }; };
+const focusBack = k => { const el = k && k.i >= 0 && app.querySelectorAll(FOCUSABLE)[k.i]; if (el && el.tagName === k.tag && el.textContent.trim() === k.txt) el.focus({ preventScroll: true }); };
+let modalFrom = null;
+const pageInert = on => document.querySelectorAll('#app,.topbar,.tabbar').forEach(e => { e.inert = on; });
 function showModal(html, mount) {
-  modalEl.innerHTML = `<div class="modal-bg"></div><div class="modal-card" role="dialog"><button class="modal-x" aria-label="Schließen">✕</button>${html}</div>`;
+  if (!modalEl.classList.contains('open')) { const el = document.activeElement; modalFrom = { el, key: focusKey(el) }; }
+  modalEl.innerHTML = `<div class="modal-bg"></div><div class="modal-card" role="dialog" aria-modal="true" tabindex="-1"><button class="modal-x" aria-label="Schließen">✕</button>${html}</div>`;
   modalEl.classList.add('open');
   document.body.classList.add('noscroll');
   modalEl.querySelector('.modal-bg').onclick = closeModal;
   modalEl.querySelector('.modal-x').onclick = closeModal;
+  const card = modalEl.querySelector('.modal-card'), head = card.querySelector('h2');
+  if (head) { head.id ||= 'modal-title'; card.setAttribute('aria-labelledby', head.id); } else card.setAttribute('aria-label', 'Auswahl');
+  pageInert(true);
   mount?.(modalEl);
+  if (!card.contains(document.activeElement)) card.focus({ preventScroll: true });
 }
-function closeModal() { modalEl.classList.remove('open'); modalEl.innerHTML = ''; document.body.classList.remove('noscroll'); }
+function closeModal() {
+  if (!modalEl.classList.contains('open')) return;
+  // Inhalt kurz in eine Hülle ohne Funktion verschieben, damit das Fenster sichtbar zugeht; die Seite ist sofort wieder bedienbar
+  const out = document.createElement('div'), top = modalEl.querySelector('.modal-card').scrollTop;
+  out.className = 'modal-out'; out.inert = true; out.append(...modalEl.childNodes);
+  document.body.appendChild(out); out.querySelector('.modal-card').scrollTop = top; setTimeout(() => out.remove(), 180);
+  modalEl.classList.remove('open'); document.body.classList.remove('noscroll'); pageInert(false);
+  const f = modalFrom; modalFrom = null;
+  if (f?.el?.isConnected && f.el !== document.body) f.el.focus({ preventScroll: true }); else focusBack(f?.key);
+}
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
 async function run(fn, okMsg) {
@@ -600,11 +621,12 @@ function pageHome() {
   const running = ts.find(t => t.status === 'running');
   const cur = running || ts[0];
   const champ = championId() ? userById(championId()) : null;
-  let h = `<section class="hero"><div class="hero-glow"></div>
+  let h = `<div class="home-top${champ ? ' two' : ''}"><section class="hero"><div class="hero-glow"></div>
     <div class="hero-in"><img class="hero-logo" src="img/logo.svg" alt="Goatcup-Logo"><div class="kicker">⚽ FC27-Turnier</div><h1>GOAT<span>CUP</span></h1><div class="hero-year">2026</div><p>Wer ist der Greatest of All Time?</p></div></section>`;
   if (champ) {
     h += `<section class="goat-spot"><div class="goat-label">Amtierender GOAT</div>${playerCard(champ, { big: true })}</section>`;
   }
+  h += '</div>';
   const tick = lcTickerData();
   if (tick.length) h += lcTickerHTML();
   if (!running) { const ffh = ffHTML(null); if (ffh) h += `<section class="sec ff-home">${ffh}</section>`; }   // Final Four auch ohne Turnier
@@ -1911,6 +1933,7 @@ function openStatsEditor(u) {
 
 // ---------------------------------------------------------------- Spiel-Details
 function openMatch(tid, mid) {
+  const lab = (txt, u, n) => `aria-label="${txt} ${esc(u ? dname(u) : `Spieler ${n}`)}"`;
   const t = S.tournaments.find(x => x.id === tid); const m = t && B.findMatch(t, mid);
   if (!m) return;
   const a = userById(m.p1), b = userById(m.p2), ready = B.isPlayable(m), played = B.isPlayed(m), group = m.round === 'g' || m.round === 's', single = t.format === 'single';
@@ -1929,8 +1952,8 @@ function openMatch(tid, mid) {
     </div>`;
   if (isAdmin()) {
     h += `<div class="admin-box"><h3>👑 Ergebnis eintragen</h3>
-      <div class="score-in"><input type="number" inputmode="numeric" min="0" id="m-s1" value="${m.s1 ?? ''}" placeholder="0"${ready ? '' : ' disabled'}><i>:</i><input type="number" inputmode="numeric" min="0" id="m-s2" value="${m.s2 ?? ''}" placeholder="0"${ready ? '' : ' disabled'}></div>
-      <div class="pen-in" id="m-pen" hidden><small>Elfmeterschießen</small><div class="score-in sm"><input type="number" inputmode="numeric" min="0" id="m-p1" value="${m.pen1 ?? ''}"><i>:</i><input type="number" inputmode="numeric" min="0" id="m-p2" value="${m.pen2 ?? ''}"></div></div>
+      <div class="score-in"><input type="number" inputmode="numeric" min="0" id="m-s1" ${lab('Tore', a, 1)} value="${m.s1 ?? ''}" placeholder="0"${ready ? '' : ' disabled'}><i>:</i><input type="number" inputmode="numeric" min="0" id="m-s2" ${lab('Tore', b, 2)} value="${m.s2 ?? ''}" placeholder="0"${ready ? '' : ' disabled'}></div>
+      <div class="pen-in" id="m-pen" hidden><small>Elfmeterschießen</small><div class="score-in sm"><input type="number" inputmode="numeric" min="0" id="m-p1" ${lab('Elfmetertore', a, 1)} value="${m.pen1 ?? ''}"><i>:</i><input type="number" inputmode="numeric" min="0" id="m-p2" ${lab('Elfmetertore', b, 2)} value="${m.pen2 ?? ''}"></div></div>
       <label class="field"><span>Termin (optional)</span><input type="datetime-local" id="m-when" value="${esc(m.when || '')}"></label>
       <label class="field"><span>Info / Notiz (optional)</span><textarea id="m-note" rows="2" maxlength="300" placeholder="z. B. Teams: Real vs. Bayern">${esc(m.note || '')}</textarea></label>
       <div class="btn-row"><button class="btn" id="m-save">Speichern</button>${single ? '<button class="btn danger ghost" id="m-del">🗑️ Spiel löschen</button>' : played ? '<button class="btn danger ghost" id="m-clear">🗑️ Spiel löschen</button>' : ''}</div>
@@ -2173,12 +2196,23 @@ const routes = { lecup: pageLeCup, '': pageHome, turniere: pageTurniere, turnier
 function renderChrome() {
   const [p] = location.hash.replace(/^#\/?/, '').split('/');
   const key = p === 'turnier' || p === 'neu' ? 'turniere' : p;
-  document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('on', a.dataset.k === (key || 'home')));
+  document.querySelectorAll('.tabbar a').forEach(a => { const on = a.dataset.k === (key || 'home'); a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   const me = S.me ? (S.users[S.me.uid] || { id: S.me.uid, name: S.me.username }) : null;
   document.getElementById('me-btn').innerHTML = me ? avatar(me, 'sm') : '<span class="btn sm">Anmelden</span>';
   document.getElementById('demo-banner').hidden = !DEMO;
 }
 
+// Effekte nur laufen lassen, solange sie zu sehen sind
+const animIO = globalThis.IntersectionObserver && new IntersectionObserver(l => l.forEach(x => x.target.classList.toggle('anim-off', !x.isIntersecting)), { rootMargin: '80px' });
+let animT = 0;
+function watchAnims() {
+  clearTimeout(animT); animIO?.disconnect();
+  if (animIO) animT = setTimeout(() => {   // erst nach dem Einblenden
+    for (const el of new Set(document.getAnimations().filter(a => a.effect?.getTiming().iterations === Infinity).map(a => a.effect.target))) if (el && app.contains(el)) animIO.observe(el);
+  }, 900);
+}
+// Was zuletzt gezeichnet wurde: gleiche Seite + gleiche Daten → nichts neu aufbauen; gleiche Seite + neue Daten → Einblendung nicht wiederholen
+let drawn = null, drawnAt = 0;
 function render(force = true) {
   if (!force) {
     if (LI.busy) return;   // gerade wird ein Bild verschoben
@@ -2187,6 +2221,12 @@ function render(force = true) {
   }
   renderChrome();
   if (!S.ready) { app.innerHTML = '<div class="loading"><div class="spinner"></div></div>'; return; }
+  const now = [location.hash, S.me?.uid, S.error, S.users, S.lecup, S.ff, S.bets, ...S.tournaments], same = drawn && drawn[0] === location.hash;
+  if (!force && same && !location.hash.startsWith('#/lecup') && now.length === drawn.length && now.every((x, i) => x === drawn[i])) return;
+  if (force || !same) drawnAt = performance.now();
+  drawn = now;
+  app.style.setProperty('--ind', `${Math.round(drawnAt - performance.now())}ms`);
+  const keep = same ? focusKey(document.activeElement) : null, open = same ? [...app.querySelectorAll('details')].map(d => [d.open, d.querySelector('summary')?.textContent]) : [];
   ST = computeStats();
   CARDS = computeCards();
   const [p = '', arg] = location.hash.replace(/^#\/?/, '').split('/');
@@ -2195,8 +2235,10 @@ function render(force = true) {
   const out = fn(arg && decodeURIComponent(arg));
   const y = window.scrollY;
   app.innerHTML = (S.error ? `<div class="err-box">⚠️ ${esc(S.error)}</div>` : '') + (out.html ?? out);
+  if (!force) app.querySelectorAll('details').forEach((d, i) => { if (open[i]?.[0] && open[i][1] === d.querySelector('summary')?.textContent) d.open = true; });
   out.mount?.();
-  if (!force) window.scrollTo(0, y);
+  watchAnims();
+  if (!force) { window.scrollTo(0, y); focusBack(keep); }
 }
 
 window.addEventListener('hashchange', () => { closeModal(); render(); window.scrollTo(0, 0); });
