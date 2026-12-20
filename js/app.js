@@ -1080,9 +1080,11 @@ function igPost(I, full = false) {
     ${!full && lcQs(I).length ? `<a class="ig-read" href="#/lecup/${I.id}">Interview lesen · ${lcStats(I)}</a>` : ''}
     ${full && lcQs(I).length ? `<p class="ig-meta">${lcStats(I)}${I.updatedAt ? ` · aktualisiert ${fmtDate(I.updatedAt)}` : ''}</p>` : ''}
     ${reps.length ? `<div class="lc-by">🎙️ ${reps.map(u => `<a href="#/spieler/${u.id}">${avatar(u, 'xs')}${esc(dname(u))}</a>`).join('')}<span>${LC_ROLE}</span></div>` : ''}
-    ${!full && S.comments && cm.length ? `${cm.length > 5 ? `<a class="ig-all" href="#/lecup/${I.id}/kommentare">Alle ${cm.length} Kommentare ansehen</a>` : ''}<div class="ig-cs">${(cm.length > 5 ? cm.slice(-3) : cm).map(c => `<p class="ig-c"><a href="#/spieler/${c.uid}"><b>${esc(dname(S.users[c.uid]))}</b></a> ${igText(c.t)} <small>${igAgo(c.at || 0)}</small></p>`).join('')}</div>` : ''}
     <time class="ig-date"${I.date ? ` datetime="${esc(I.date)}"` : ''}>${igLong(I)}</time>
-    ${full ? '' : igForm(I.id)}
+    ${!full && S.comments && (cm.length || myUid()) ? `<section class="ig-cmbox" aria-label="Kommentare">
+      ${cm.length ? `<div class="ig-cmh">${IGI.cmt}<span>${cm.length} ${cm.length === 1 ? 'Kommentar' : 'Kommentare'}</span>${cm.length > 5 ? `<a href="#/lecup/${I.id}/kommentare">Alle ansehen</a>` : ''}</div>
+      <div class="ig-cs">${(cm.length > 5 ? cm.slice(-3) : cm).map(c => `<p class="ig-c"><a href="#/spieler/${c.uid}"><b>${esc(dname(S.users[c.uid]))}</b></a> ${igText(c.t)} <small>${igAgo(c.at || 0)}</small></p>`).join('')}</div>` : ''}
+      ${igForm(I.id)}</section>` : ''}
   </article>`;
 }
 function igCommentsHTML(I) {

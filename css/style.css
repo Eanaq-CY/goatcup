@@ -1782,3 +1782,14 @@ body.noscroll #app *, body.noscroll #app *::before, body.noscroll #app *::after 
 .nf-it q { display: block; margin-top: 2px; color: var(--muted); }
 .nf-it small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
 @media (hover: hover) { .nf-it:hover { background: var(--card2); } }
+
+/* Kommentare im Feed klar von der Bildunterschrift getrennt */
+.ig-date { padding-bottom: 2px; }
+.ig-cmbox { margin: 12px 10px 0; padding: 10px 0 2px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); }
+.ig-cmh { display: flex; align-items: center; gap: 6px; padding: 0 12px 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ig-cmh svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.ig-cmh a { margin-left: auto; min-height: 32px; display: inline-flex; align-items: center; color: var(--gold); letter-spacing: 0; text-transform: none; font-size: 13px; }
+.ig-cmbox .ig-cs { gap: 6px; padding: 0; }
+.ig-cmbox .ig-c { padding: 0 12px; }
+.ig-cmbox .ig-form { margin: 10px 12px 0; }
+.ig-cmbox > .ig-form:first-child { margin-top: -4px; border-top: 0; padding-top: 0; }
