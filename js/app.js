@@ -1047,7 +1047,7 @@ function igMedia(I) {
   const sl = igSlides(I), n = sl.length, rx = S.reactions ? ` data-rx="${I.id}"` : '';
   if (!n) return `<div class="ig-media ig-cover" data-dbl="${I.id}"${rx}><div class="ig-cover-in"><span aria-hidden="true">🎙️</span><b>${esc(lcTitle(I))}</b>${lcQs(I).length ? `<small>${lcStats(I)}</small>` : ''}</div></div>`;
   const R = sl[0].kind === 'img' ? Math.max(.8, Math.min(1.91, sl[0].r)) : .8;
-  return `<div class="ig-media" data-dbl="${I.id}" data-car="${I.id}"${rx} style="aspect-ratio:${R}"><div class="ig-track">${sl.map((x, k) => igSlideHTML(I, x, k, n, R)).join('')}</div>
+  return `<div class="ig-media" data-dbl="${I.id}" data-car="${I.id}"${rx} style="aspect-ratio:${R};--r:${R}"><div class="ig-track">${sl.map((x, k) => igSlideHTML(I, x, k, n, R)).join('')}</div>
     ${n > 1 ? `<span class="ig-count">1/${n}</span><button type="button" class="ig-nav prev" aria-label="Vorherige Folie" hidden>‹</button><button type="button" class="ig-nav next" aria-label="Nächste Folie">›</button>` : ''}</div>`;
 }
 function igLikes(key) {
@@ -1080,7 +1080,7 @@ function igPost(I, full = false) {
     ${!full && lcQs(I).length ? `<a class="ig-read" href="#/lecup/${I.id}">Interview lesen · ${lcStats(I)}</a>` : ''}
     ${full && lcQs(I).length ? `<p class="ig-meta">${lcStats(I)}${I.updatedAt ? ` · aktualisiert ${fmtDate(I.updatedAt)}` : ''}</p>` : ''}
     ${reps.length ? `<div class="lc-by">🎙️ ${reps.map(u => `<a href="#/spieler/${u.id}">${avatar(u, 'xs')}${esc(dname(u))}</a>`).join('')}<span>${LC_ROLE}</span></div>` : ''}
-    ${!full && S.comments && cm.length ? `${cm.length > 2 ? `<a class="ig-all" href="#/lecup/${I.id}/kommentare">Alle ${cm.length} Kommentare ansehen</a>` : ''}${cm.slice(-2).map(c => `<p class="ig-c"><b>${esc(dname(S.users[c.uid]))}</b> ${igText(c.t)}</p>`).join('')}` : ''}
+    ${!full && S.comments && cm.length ? `${cm.length > 5 ? `<a class="ig-all" href="#/lecup/${I.id}/kommentare">Alle ${cm.length} Kommentare ansehen</a>` : ''}<div class="ig-cs">${(cm.length > 5 ? cm.slice(-3) : cm).map(c => `<p class="ig-c"><a href="#/spieler/${c.uid}"><b>${esc(dname(S.users[c.uid]))}</b></a> ${igText(c.t)} <small>${igAgo(c.at || 0)}</small></p>`).join('')}</div>` : ''}
     <time class="ig-date"${I.date ? ` datetime="${esc(I.date)}"` : ''}>${igLong(I)}</time>
     ${full ? '' : igForm(I.id)}
   </article>`;
@@ -1134,19 +1134,54 @@ function igCar(m) {
   prev.onclick = () => tr.scrollBy({ left: -tr.clientWidth, behavior: 'smooth' });
   next.onclick = () => tr.scrollBy({ left: tr.clientWidth, behavior: 'smooth' });
 }
+// Große Ansicht eines Posts: alle Folien bildschirmfüllend zum Wischen
+function igViewer(I, start = 0) {
+  if (!I) return;
+  const from = document.activeElement, el = document.createElement('div');
+  el.className = 'ig-view'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', lcTitle(I));
+  el.innerHTML = `<button type="button" class="ig-view-x" aria-label="Schließen">✕</button>${igMedia(I)}`;
+  el.querySelectorAll('[data-rx],[data-dbl]').forEach(e => { e.removeAttribute('data-rx'); e.removeAttribute('data-dbl'); });
+  document.body.appendChild(el); document.body.classList.add('noscroll'); pageInert(true);
+  const m = el.querySelector('.ig-media'), tr = el.querySelector('.ig-track');
+  liLoad(el, db.getLcImg); igCar(m);
+  requestAnimationFrame(() => { igFit(el); if (tr) tr.scrollLeft = start * tr.clientWidth; });
+  const close = () => { el.remove(); document.body.classList.remove('noscroll'); pageInert(false); removeEventListener('keydown', key, true); removeEventListener('hashchange', close); if (from?.isConnected) from.focus({ preventScroll: true }); };
+  const key = e => {
+    if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    if (tr && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) tr.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * tr.clientWidth, behavior: 'smooth' });
+  };
+  addEventListener('keydown', key, true); addEventListener('hashchange', close);
+  el.querySelector('.ig-view-x').onclick = close;
+  el.addEventListener('click', e => { if (e.target === el) close(); });
+  el.querySelector('.ig-view-x').focus();
+}
 function igMount() {
   app.querySelectorAll('.ig-media, .ig-cell').forEach(el => igIO ? igIO.observe(el) : liLoad(el, db.getLcImg));
   requestAnimationFrame(() => igFit(app));
   app.querySelectorAll('[data-car]').forEach(igCar);
-  // Doppeltippen aufs Bild = Gefällt mir (nimmt das Like nie zurück, wie bei Instagram)
+  // Antippen: im Feed öffnet den Post, auf der Post-Seite die große Ansicht. Doppeltippen = Gefällt mir (nimmt das Like nie zurück, wie bei Instagram)
   app.querySelectorAll('[data-dbl]').forEach(m => {
-    let last = 0, lx = 0, ly = 0;
+    let last = 0, lx = 0, ly = 0, down = null, timer = 0;
+    m.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
     m.addEventListener('pointerup', e => {
-      if (e.button) return;
-      const t = performance.now(), near = Math.hypot(e.clientX - lx, e.clientY - ly) < 30;
-      if (t - last < 320 && near) { last = 0; if (!myUid()) return toast('Zum Liken bitte erst anmelden (unter Profil).', 'err'); igBurst(e.clientX, e.clientY); if (rxMine(m.dataset.dbl) !== '❤️') igLike(m.dataset.dbl, true); }
-      else { last = t; lx = e.clientX; ly = e.clientY; }
+      if (e.button || !down || e.target.closest('.ig-nav')) return;
+      const t = performance.now(), moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10, held = t - down.t > 400; down = null;
+      if (moved || held) { last = 0; return; }
+      const near = Math.hypot(e.clientX - lx, e.clientY - ly) < 30;
+      if (t - last < 320 && near) {
+        clearTimeout(timer); last = 0;
+        if (!myUid()) return toast('Zum Liken bitte erst anmelden (unter Profil).', 'err');
+        igBurst(e.clientX, e.clientY); if (rxMine(m.dataset.dbl) !== '❤️') igLike(m.dataset.dbl, true);
+        return;
+      }
+      last = t; lx = e.clientX; ly = e.clientY;
+      timer = setTimeout(() => {
+        if (!m.isConnected) return;
+        if (m.closest('.ig-post.full')) { const tr = m.querySelector('.ig-track'); igViewer(lcById(m.dataset.dbl), tr ? Math.round(tr.scrollLeft / tr.clientWidth) : 0); }
+        else location.hash = `#/lecup/${m.dataset.dbl}`;
+      }, 330);
     });
+    m.addEventListener('pointercancel', () => { down = null; });
     m.addEventListener('dblclick', e => e.preventDefault());
   });
   app.querySelectorAll('[data-like]').forEach(b => b.onclick = () => igLike(b.dataset.like, rxMine(b.dataset.like) !== '❤️'));

@@ -1668,7 +1668,10 @@ body.noscroll #app *, body.noscroll #app *::before, body.noscroll #app *::after 
 .ig-read { display: block; padding: 8px 14px; font-size: 14px; font-weight: 600; color: var(--gold); }
 .ig-meta { margin: 6px 14px 0; font-size: 12.5px; color: var(--muted); }
 .ig-post .lc-by { margin: 10px 14px 0; }
-.ig-c { margin: 0; padding: 1px 14px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ig-cs { display: flex; flex-direction: column; gap: 4px; padding: 2px 0; }
+.ig-c { margin: 0; padding: 0 14px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-line; }
+.ig-c a b { color: var(--text); }
+.ig-c small { margin-left: 4px; font-size: 12px; color: var(--muted); }
 .ig-at { color: #7cc4ff; }
 .ig-date { display: block; padding: 6px 14px 0; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .ig-form { display: flex; align-items: center; gap: 10px; margin: 10px 14px 0; padding-top: 8px; border-top: 1px solid var(--line); }
@@ -1754,3 +1757,14 @@ body.noscroll #app *, body.noscroll #app *::before, body.noscroll #app *::after 
 .ig-set[open] summary::after { transform: rotate(180deg); }
 .ig-set[open] summary { margin-bottom: 10px; }
 .ig-sec small { color: var(--muted); font: 500 12.5px Inter, sans-serif; }
+
+/* Antippbare Posts und große Ansicht */
+.ig-post:not(.full) .ig-media { cursor: pointer; }
+.ig-post.full .ig-media { cursor: zoom-in; }
+.ig-view { position: fixed; inset: 0; z-index: 310; display: grid; place-items: center; background: #000; animation: mFade .2s ease reverse both; }
+.ig-view .ig-media { width: min(100vw, calc((100dvh - 24px) * var(--r, 1))); max-height: 100dvh; cursor: default; }
+.ig-view .ig-cover { width: min(100vw, calc(100dvh - 24px)); }
+.ig-view .ig-slide img { object-fit: contain; background: #000; }
+.ig-view-x { position: absolute; z-index: 2; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 10px); width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(40, 42, 41, .85); color: #fff; font-size: 18px; }
+@media (hover: none) { .ig-view .ig-nav { display: none; } }
+@media (hover: hover) { .ig-view .ig-nav { display: grid; } .ig-view .ig-nav[hidden] { display: none; } }
