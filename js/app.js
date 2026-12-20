@@ -1103,9 +1103,9 @@ function igProfile(all, ed) {
   const nc = (S.comments || []).filter(c => ids.has(c.iid) && S.users[c.uid]).length;
   let nr = 0; for (const [uid, r] of Object.entries(S.reactions || {})) if (S.users[uid]) for (const [k, e] of Object.entries(r)) if (ids.has(k.split(':')[0]) && rxOk(e)) nr++;
   const stat = (n, a, b) => `<div><b>${n}</b><span>${n === 1 ? a : b}</span></div>`;
-  return `<section class="ig-prof"><div class="ig-top">${igAv()}<div class="ig-stats">${stat(all.length, 'Beitrag', 'Beiträge')}${S.comments ? stat(nc, 'Kommentar', 'Kommentare') : ''}${S.reactions ? stat(nr, 'Reaktion', 'Reaktionen') : ''}</div></div>
+  return `<section class="ig-prof"><div class="ig-top">${ed ? `<div class="ig-pbw">${igAv()}<button type="button" class="ig-pb-plus" data-pbmenu aria-label="Profilbild ändern oder Story posten">＋</button></div>` : igAv()}<div class="ig-stats">${stat(all.length, 'Beitrag', 'Beiträge')}${S.comments ? stat(nc, 'Kommentar', 'Kommentare') : ''}${S.reactions ? stat(nr, 'Reaktion', 'Reaktionen') : ''}</div></div>
     <div class="ig-bio"><h1>Le Cup</h1><div class="lc-byline">by <b>${LC_ROLE}</b> ${IG_FLAG}</div><p>Interviews, Stimmen und Geschichten rund um den Goatcup 🎙️🏆</p></div>
-    ${ed ? `<div class="ig-btns"><button class="btn sm" id="lc-new">＋ Neuer Beitrag</button>${S.stories ? '<button class="btn sm ghost" data-stnew>＋ Story</button>' : ''}<button class="btn sm ghost" id="lc-pb" aria-label="Profilbild ändern">📷 Profilbild</button></div>` : ''}
+    ${ed ? `<div class="ig-btns"><button class="btn sm" id="lc-new">＋ Neuer Beitrag</button></div>` : ''}
     ${all.length ? `<div class="ig-tabs" role="tablist" aria-label="Ansicht">${[['feed', 'Beiträge untereinander'], ['grid', 'Raster']].map(([v, l]) => `<button type="button" role="tab" data-igv="${v}" aria-selected="${IG.view === v}" aria-label="${l}">${IGI[v]}</button>`).join('')}</div>` : ''}</section>`;
 }
 function igGrid(all) {
@@ -1231,8 +1231,35 @@ function igMention(inp) {
   });
   inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) close(); }, 120));
 }
+// Le-Cup-Profilbild lange drücken (nur Admins / Jean-Remy Cornemuse): Menü mit „Profilbild ändern“ und „Story posten“
+let PB_LP = false, pbPop = null;
+function pbClose() { pbPop?.remove(); pbPop = null; removeEventListener('keydown', pbKey, true); }
+const pbKey = e => { if (e.key === 'Escape') { e.stopPropagation(); pbClose(); } };
+function pbMenu(anchor) {
+  if (!canEditLeCup() || !anchor) return; pbClose();
+  const r = anchor.getBoundingClientRect(), el = document.createElement('div');
+  el.className = 'pb-menu'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', 'Le-Cup-Profilbild');
+  el.innerHTML = `${S.stories ? '<button type="button" role="menuitem" data-a="story">＋ Story posten</button>' : ''}<button type="button" role="menuitem" data-a="pb">📷 Profilbild ändern</button>${S.stories && stList().length ? '<button type="button" role="menuitem" data-a="view">▶ Story ansehen</button>' : ''}`;
+  document.body.appendChild(el); pbPop = el;
+  el.style.left = Math.max(8, Math.min(innerWidth - el.offsetWidth - 8, r.left)) + 'px';
+  el.style.top = Math.min(innerHeight - el.offsetHeight - 8, r.bottom + 8) + 'px';
+  el.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; pbClose(); if (a === 'story') stCreate(); else if (a === 'pb') lcPbEdit(); else stOpen(); };
+  addEventListener('keydown', pbKey, true);
+  el.querySelector('button')?.focus();
+}
+document.addEventListener('pointerdown', e => { if (pbPop && !pbPop.contains(e.target)) pbClose(); });
+addEventListener('scroll', pbClose, { passive: true }); addEventListener('hashchange', pbClose);
 function igMount() {
   lcPbFill(app);
+  const pbw = app.querySelector('.ig-pbw');
+  if (pbw) {
+    let t = 0, x0 = 0, y0 = 0;
+    const stop = () => clearTimeout(t);
+    pbw.addEventListener('pointerdown', e => { if (e.target.closest('[data-pbmenu]')) return; x0 = e.clientX; y0 = e.clientY; PB_LP = false; t = setTimeout(() => { PB_LP = true; navigator.vibrate?.(12); pbMenu(pbw); }, 450); });
+    pbw.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) pbw.addEventListener(ev, stop);
+    pbw.addEventListener('contextmenu', e => e.preventDefault());
+  }
   app.querySelectorAll('.ig-media, .ig-cell').forEach(el => igIO ? igIO.observe(el) : liLoad(el, db.getLcImg));
   requestAnimationFrame(() => igFit(app));
   app.querySelectorAll('[data-car]').forEach(igCar);
@@ -1311,7 +1338,6 @@ function pageLeCup(arg) {
   h += '</div>';
   return { html: h, mount() {
     for (const b of ['lc-new', 'lc-new2']) document.getElementById(b)?.addEventListener('click', () => lcStartEdit(null));
-    document.getElementById('lc-pb')?.addEventListener('click', lcPbEdit);
     igMount();
   } };
 }
@@ -2697,6 +2723,8 @@ function stCreate() {
 }
 document.addEventListener('click', e => {
   const n = e.target.closest('[data-stnew]'); if (n && app.contains(n)) { e.preventDefault(); return stCreate(); }
+  if (PB_LP && e.target.closest('.ig-pbw')) { PB_LP = false; e.preventDefault(); e.stopPropagation(); return; }   // nach langem Drücken kein Öffnen
+  const m = e.target.closest('[data-pbmenu], .ig-pbw .ig-av:not([data-stl])'); if (m && app.contains(m)) { e.preventDefault(); e.stopPropagation(); return pbMenu(m.closest('.ig-pbw')); }
   const t = e.target.closest('[data-stl]'); if (t && app.contains(t)) { e.preventDefault(); e.stopPropagation(); return stOpen(); }
 }, true);
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-stl]')) { e.preventDefault(); stOpen(); } });
