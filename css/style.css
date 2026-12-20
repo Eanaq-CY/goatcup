@@ -1503,3 +1503,49 @@ button.fav-it { border: 0; font: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .rx-pop, .rx-pill.pop { animation: none; } }
 .rx.sm .rx-pill { height: 24px; bottom: -13px; padding: 0 7px; gap: 5px; font-size: 13px; }
 .rx.sm .rx-pill b { font-size: 10.5px; }
+/* Le Cup: Bilder in Nachrichten */
+.li { display: block; position: relative; padding: 4px; line-height: 0; cursor: zoom-in; }
+.li-l { float: left; padding-left: 0; padding-right: 10px; }
+.li-r { float: right; padding-right: 0; padding-left: 10px; }
+.li-b { clear: both; padding: 6px 0; }
+.li img { display: block; width: 100%; height: auto; border-radius: 10px; background: rgba(255, 255, 255, .07); }
+.li.ok img { background: none; }
+.li.err::after { content: 'Bild nicht verfügbar'; position: absolute; inset: 0; display: grid; place-items: center; font: 500 12px/1.3 Inter, sans-serif; color: var(--muted); text-align: center; }
+.lc-rich { display: flow-root; white-space: pre-line; }
+.lc-qtext { flex: 1; min-width: 0; }
+.lc-row.has-img { flex-wrap: wrap; align-items: center; }
+.li-br { display: block; }
+.lc-row.has-img .lc-who { width: auto; flex: 1 0 calc(100% - 60px); padding-top: 0; }
+.lc-row.has-img .lc-txt { display: flow-root; flex-basis: 100%; padding: 0; }
+.rxon .lc-row.has-img, .lc-ab.rxon .lc-row.has-img, .lc-ab.goat.rxon .lc-row.has-img { padding-right: 14px; padding-bottom: 44px; }
+/* am PC nicht riesig, und Vorschau und Interview brechen gleich um */
+.lc-rich:has(.li), .lc-row.has-img .lc-txt, .li-stage { max-width: 560px; }
+.lc-row.has-img .lc-txt { flex: 0 0 min(100%, 560px); }
+/* Editor: Vorschau zum Anordnen */
+.li-add { margin-left: auto; padding: 5px 10px; border-radius: 99px; border: 1px solid var(--line2); background: var(--card2); color: var(--text); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.field > span:has(.li-add) { align-items: center; }
+.lc-ans-ed:has(.li-add) { grid-template-columns: auto 1fr auto; }
+.li-box { grid-column: 1 / -1; min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+.li-box[hidden] { display: none; }
+.li-tip { padding: 8px 12px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.li-stage { position: relative; display: flow-root; margin: 10px 14px; font-size: 14px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.li-stage .li { cursor: grab; touch-action: none; }
+.li-stage .li img { pointer-events: none; }
+.li-stage .li.on img { outline: 2px solid var(--gold); outline-offset: 1px; }
+.li-grip { display: none; position: absolute; right: -14px; bottom: -10px; width: 40px; height: 40px; cursor: nwse-resize; touch-action: none; }
+.li-l .li-grip { right: -4px; }
+.li-r .li-grip { right: auto; left: -4px; cursor: nesw-resize; }
+.li-grip::after { content: ''; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px; border-radius: 50%; background: var(--gold); border: 3px solid #000; }
+.li.on .li-grip { display: block; }
+.li-stage .li.drag { float: none; position: absolute; z-index: 5; opacity: .85; cursor: grabbing; filter: drop-shadow(0 10px 22px rgba(0, 0, 0, .6)); }
+.li-stage .li.drag .li-grip { display: none; }
+.li-ph b { display: block; width: 100%; border-radius: 10px; border: 2px dashed var(--gold); background: rgba(var(--accent-rgb), .1); }
+.li-tools { display: grid; grid-template-columns: repeat(3, 1fr) 2.2fr; gap: 6px; padding: 10px; border-top: 1px solid var(--line); }
+.li-tools button { min-width: 0; height: 40px; padding: 0 7px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); color: var(--text); font-size: 16px; }
+.li-tools button.on { border-color: var(--gold); color: var(--gold); }
+.li-tools .li-wrap { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.li-tools .del { grid-column: 3 / -1; font-size: 13px; font-weight: 600; }
+.li-tools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.li-zoom { position: fixed; inset: 0; z-index: 320; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .92); cursor: zoom-out; }
+.li-zoom img { max-width: 100%; max-height: calc(100vh - 32px); object-fit: contain; border-radius: 8px; }
+.li-zoom button { position: absolute; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 16px); width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(40, 42, 41, .9); color: #fff; }

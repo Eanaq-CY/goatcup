@@ -79,6 +79,10 @@ async function firebaseBackend() {
     saveBet: b => F.setDoc(F.doc(fs, 'bets', `${b.tid}_${b.mid}_${b.uid}`), b),
     deleteBet: (tid, mid, uid) => F.deleteDoc(F.doc(fs, 'bets', `${tid}_${mid}_${uid}`)),
     setReaction: (uid, key, emoji) => F.setDoc(F.doc(fs, 'reactions', uid), { r: { [key]: emoji || F.deleteField() }, at: Date.now() }, { merge: true }),
+    // Le-Cup-Bilder: ein Dokument pro Bild, wird erst beim Ansehen einzeln geladen
+    getLcImg: async id => (await F.getDoc(F.doc(fs, 'lecupbilder', id))).data()?.d,
+    saveLcImg: (id, iid, d) => F.setDoc(F.doc(fs, 'lecupbilder', id), { d, iid, at: Date.now() }),
+    delLcImg: id => F.deleteDoc(F.doc(fs, 'lecupbilder', id)),
     saveLeCup: doc => F.setDoc(F.doc(fs, 'tournaments', LECUP_ID), JSON.parse(JSON.stringify({ ...doc, kind: 'lecup' }))),
     saveFF: doc => F.setDoc(F.doc(fs, 'tournaments', FF_ID), JSON.parse(JSON.stringify({ ...doc, kind: 'ff' }))),
   };
@@ -133,6 +137,9 @@ function localBackend() {
     async saveBet(b) { (d.bets ||= {})[`${b.tid}_${b.mid}_${b.uid}`] = structuredClone(b); save(); },
     async deleteBet(tid, mid, uid) { delete d.bets?.[`${tid}_${mid}_${uid}`]; save(); },
     async setReaction(uid, key, emoji) { const r = ((d.reactions ||= {})[uid] ||= {}); if (emoji) r[key] = emoji; else delete r[key]; save(); },
+    getLcImg: async id => d.lecupbilder?.[id]?.d,
+    async saveLcImg(id, iid, src) { (d.lecupbilder ||= {})[id] = { d: src, iid, at: Date.now() }; try { save(); } catch (e) { delete d.lecupbilder[id]; throw e; } },
+    async delLcImg(id) { if (d.lecupbilder) delete d.lecupbilder[id]; save(); },
     async saveLeCup(doc) { d.tournaments[LECUP_ID] = { ...structuredClone(doc), id: LECUP_ID, kind: 'lecup' }; save(); },
     async saveFF(doc) { d.tournaments[FF_ID] = { ...structuredClone(doc), id: FF_ID, kind: 'ff' }; save(); },
     async resetAll() { d = empty(); setSession(null); save(); onA(null); },

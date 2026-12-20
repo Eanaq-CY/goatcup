@@ -64,6 +64,16 @@ service cloud.firestore {
       allow delete: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
     }
 
+    // Bilder in Le Cup: ein Dokument pro Bild, jeder darf sie ansehen, speichern/löschen nur Admin und Jean-Remy Cornemuse
+    match /lecupbilder/{id} {
+      allow get: if true;
+      allow create, update: if (isAdmin() || isReporter())
+        && request.resource.data.keys().hasOnly(['d', 'iid', 'at'])
+        && request.resource.data.d is string && request.resource.data.d.size() < 900000
+        && request.resource.data.d[0:11] == 'data:image/';
+      allow delete: if isAdmin() || isReporter();
+    }
+
     // Emoji-Reaktionen (Le Cup): ein Dokument pro Spieler, jeder darf lesen, jeder schreibt nur sein eigenes
     match /reactions/{uid} {
       allow read: if true;

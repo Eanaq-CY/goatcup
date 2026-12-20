@@ -1,5 +1,6 @@
-import { initDB, db, DEMO, errMsg } from './db.js';
+import { initDB, db, DEMO, errMsg } from './db.js?v=2';
 import * as B from './bracket.js';
+import { LI, liList, liHTML, liLoad, liPut, liData, liPrepare, liShift, liClean, liStage, liZoom } from './lecup-bilder.js?v=3';
 
 // ================================================================ State
 const S = { users: {}, tournaments: [], lecup: null, bets: [], reactions: null, me: null, ready: false, authReady: false, error: null };
@@ -896,14 +897,19 @@ const lcFindQ = ref => { const I = ref?.iid && lcById(ref.iid), q = I && lcQs(I)
 const lcPrev = (ref, uid) => { const a = (lcFindQ(ref)?.q.answers?.[uid] || '').trim(); return a ? `<span class="lc-prev"><em>Damals</em>${esc(a)}</span>` : ''; };
 
 const lcUsers = () => Object.values(S.users).filter(u => !u.deleted).sort((a, b) => dname(a).localeCompare(dname(b)));
-const lcAnswers = q => lcUsers().filter(u => (q.answers?.[u.id] || '').trim()).map(u => ({ u, a: q.answers[u.id].trim() }));
+// Bilder: I.img (Einleitung), q.qimg (Frage), q.img[Spieler] (Antwort) – nur die Anordnung, die Bilddaten liegen einzeln in „lecupbilder“
+const lcImgs = (q, uid) => liList(q.img?.[uid]);
+const lcHas = (q, uid) => !!((q.answers?.[uid] || '').trim() || lcImgs(q, uid).length);
+const lcAllImgIds = I => [...liList(I?.img), ...(I?.questions || []).flatMap(q => [...liList(q.qimg), ...Object.values(q.img || {}).flatMap(liList)])].map(i => i.id);
+const lcAns = (q, u) => ({ u, a: (q.answers?.[u.id] || '').trim(), img: lcImgs(q, u.id) });
+const lcAnswers = q => lcUsers().filter(u => lcHas(q, u.id)).map(u => lcAns(q, u));
 const lcPlayers = I => new Set(lcQs(I).flatMap(q => lcAnswers(q).map(x => x.u.id))).size;
 const lcStats = I => { const n = lcQs(I).length; return `${n} ${n === 1 ? 'Frage' : 'Fragen'} · ${lcPlayers(I)} Spieler`; };
 // GOAT-Block: pro Interview fest gespeichert (goatId) – bleibt, auch wenn später jemand anderes GOAT wird
 const lcGoatId = I => I?.goatId || championId();
-const lcGoatAns = (I, q) => { const id = lcGoatId(I), u = S.users[id], a = (q.answers?.[id] || '').trim(); return u && !u.deleted && a ? { u, a } : null; };
+const lcGoatAns = (I, q) => { const id = lcGoatId(I), u = S.users[id]; return u && !u.deleted && lcHas(q, id) ? lcAns(q, u) : null; };
 const lcRest = (I, q) => lcAnswers(q).filter(x => x.u.id !== lcGoatId(I));
-const lcGoatHTML = (g, prev = '') => `<a class="rank-row lc-row lc-goat" href="#/spieler/${g.u.id}"><span class="goat-ring">${avatar(g.u, 'sm')}</span><span class="lc-who">${esc(dname(g.u))}</span><span class="lc-txt">${esc(g.a)}${prev}</span>
+const lcGoatHTML = (g, prev = '') => `<a class="rank-row lc-row lc-goat${g.img.length ? ' has-img' : ''}" href="#/spieler/${g.u.id}"><span class="goat-ring">${avatar(g.u, 'sm')}</span><span class="lc-who">${esc(dname(g.u))}</span><span class="lc-txt">${liHTML(g.a, g.img)}${prev}</span>
   <span class="goat-band" aria-label="GOAT"><b>GOAT</b></span></a>`;
 
 // --- Startseite: Frage bleibt stehen, Antworten wischen einzeln durch, dann nächste Frage (alle Interviews mit „Startseite“)
@@ -941,7 +947,7 @@ function startTicker(data) {
     ai++;
     if (ai >= data[qi].list.length) { qi = (qi + 1) % data.length; ai = 0; showQ(); }
     const { u, a, goat } = data[qi].list[ai];
-    swap(aBox, goat ? 'lc-ans goat' : 'lc-ans', `${goat ? `<span class="goat-ring">${avatar(u, 'sm')}</span>` : avatar(u, 'sm')}<div><b>${esc(dname(u))}</b><p>${esc(a)}</p></div>`);
+    swap(aBox, goat ? 'lc-ans goat' : 'lc-ans', `${goat ? `<span class="goat-ring">${avatar(u, 'sm')}</span>` : avatar(u, 'sm')}<div><b>${esc(dname(u))}</b><p>${esc(a || '📷 Bild')}</p></div>`);
     lcTimer = setTimeout(step, Math.min(9000, Math.max(3200, 2200 + a.length * 45)));
   };
   showQ(); step();
@@ -985,7 +991,7 @@ function lcView(I, qid) {
   let h = `<div class="page-head lc-head"><a class="btn sm ghost" href="#/lecup">← Alle Interviews</a>${ed ? `<div class="lc-head-b">
     <button class="btn sm ghost" id="lc-follow" title="Neues Interview mit denselben Fragen, das sich auf dieses bezieht">↪ Folge-Interview</button>
     <button class="btn sm" id="lc-edit">✏️ Bearbeiten</button></div>` : ''}</div>`;
-  h += `<div class="lc-hero${S.reactions ? ' rxon' : ''}" ${S.reactions ? `data-rx="${I.id}"` : ''}><div class="lc-hero-k">Das Interview${lcDate(I) ? ` · ${lcDate(I)}` : ''}</div><h2>${esc(lcTitle(I))}</h2>${I.intro ? `<p>${esc(I.intro)}</p>` : ''}
+  h += `<div class="lc-hero${S.reactions ? ' rxon' : ''}" ${S.reactions ? `data-rx="${I.id}"` : ''}><div class="lc-hero-k">Das Interview${lcDate(I) ? ` · ${lcDate(I)}` : ''}</div><h2>${esc(lcTitle(I))}</h2>${I.intro || liList(I.img).length ? `<p class="lc-rich">${liHTML(I.intro, I.img)}</p>` : ''}
     <small>${lcStats(I)}${I.updatedAt ? ` · aktualisiert ${fmtDate(I.updatedAt)}` : ''}</small>
     ${ref ? `<a class="lc-ref" href="#/lecup/${ref.id}"><span>↩ Bezug auf</span><b>${esc(lcTitle(ref))}</b><small>${lcDate(ref)}</small></a>` : ''}
     ${reps.length ? `<div class="lc-by">🎙️ ${reps.map(u => `<a href="#/spieler/${u.id}">${avatar(u, 'xs')}${esc(dname(u))}</a>`).join('')}<span>${LC_ROLE}</span></div>` : ''}${rxBar(I.id)}</div>`;
@@ -994,14 +1000,16 @@ function lcView(I, qid) {
     const g = lcGoatAns(I, q), list = lcRest(I, q), r = lcFindQ(q.ref);
     return `<section class="lc-qcard" id="lcq-${q.id}">
       ${r ? `<a class="lc-qref" href="#/lecup/${r.I.id}/${r.q.id}"><span>↩ Bezug auf F${r.n} aus „${esc(lcTitle(r.I))}“</span><q>${esc(r.q.q)}</q></a>` : ''}
-      <h3><span class="lc-num">F${n + 1}</span>${esc(q.q)}</h3>
+      <h3><span class="lc-num">F${n + 1}</span>${liList(q.qimg).length ? `<span class="lc-rich lc-qtext">${liHTML(q.q, q.qimg)}</span>` : esc(q.q)}</h3>
       ${g ? `<div class="lc-ab goat${S.reactions ? ' rxon' : ''}" data-rx="${I.id}:${q.id}:${g.u.id}">${lcGoatHTML(g, lcPrev(q.ref, g.u.id))}${rxBar(`${I.id}:${q.id}:${g.u.id}`)}</div>` : ''}
-      ${list.length ? `<div class="rank lc-rows${S.reactions ? ' rxon' : ''}">${list.map(({ u, a }) => `<div class="lc-ab" data-rx="${I.id}:${q.id}:${u.id}"><a class="rank-row lc-row" href="#/spieler/${u.id}">${avatar(u, 'sm')}<span class="lc-who">${esc(dname(u))}</span><span class="lc-txt">${esc(a)}${lcPrev(q.ref, u.id)}</span></a>${rxBar(`${I.id}:${q.id}:${u.id}`)}</div>`).join('')}</div>`
+      ${list.length ? `<div class="rank lc-rows${S.reactions ? ' rxon' : ''}">${list.map(({ u, a, img }) => `<div class="lc-ab" data-rx="${I.id}:${q.id}:${u.id}"><a class="rank-row lc-row${img.length ? ' has-img' : ''}" href="#/spieler/${u.id}">${avatar(u, 'sm')}<span class="lc-who">${esc(dname(u))}</span><span class="lc-txt">${liHTML(a, img)}${lcPrev(q.ref, u.id)}</span></a>${rxBar(`${I.id}:${q.id}:${u.id}`)}</div>`).join('')}</div>`
         : g ? '' : '<p class="hint">Noch keine Antworten.</p>'}</section>`;
   }).join('');
   if (later.length) h += section('↪ Spätere Interviews mit Bezug hierauf', `<div class="lc-list">${later.map(lcItemHTML).join('')}</div>`);
   if (newer || older) h += `<div class="lc-nav">${older ? `<a class="btn ghost" href="#/lecup/${older.id}">‹ Älteres</a>` : '<span></span>'}${newer ? `<a class="btn ghost" href="#/lecup/${newer.id}">Neueres ›</a>` : ''}</div>`;
   return { html: h, mount() {
+    liLoad(app, db.getLcImg);
+    app.querySelectorAll('.li').forEach(f => f.onclick = e => { e.preventDefault(); const s = f.querySelector('img').src; if (s) liZoom(s); });
     document.getElementById('lc-edit')?.addEventListener('click', () => lcStartEdit(I));
     document.getElementById('lc-follow')?.addEventListener('click', () => lcStartEdit(I, true));
     if (qid && LC.scrolled !== location.hash) {
@@ -1023,6 +1031,8 @@ function lcStartEdit(I, follow = false) {
   LC.edit = true; LC.draft = D; LC.open = new Set([D.questions[0].id]);
   render(); window.scrollTo(0, 0);
 }
+const lcStageBtn = key => `<button type="button" class="li-add" data-liadd="${key}">🖼 Bild</button>`;
+const lcStageBox = key => `<div class="li-box" data-libox="${key}" hidden></div>`;
 const lcShort = (s, n = 60) => { s = (s || '').trim().replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 function lcEditor() {
   const D = LC.draft, users = lcUsers();
@@ -1032,7 +1042,7 @@ function lcEditor() {
     <div class="card">
       <label class="field"><span>Titel</span><input data-lc="title" value="${esc(D.title || '')}" maxlength="60" placeholder="z. B. Interview zum Goatcup #3"></label>
       <label class="field"><span>Datum</span><input type="date" data-lc="date" value="${esc(D.date || '')}"></label>
-      <label class="field"><span>Einleitung <small>(optional)</small></span><textarea data-lc="intro" rows="2">${esc(D.intro || '')}</textarea></label>
+      <div class="field"><span>Einleitung (optional) ${lcStageBtn('i')}</span><textarea data-lc="intro" data-li="i" rows="2" aria-label="Einleitung">${esc(D.intro || '')}</textarea>${lcStageBox('i')}</div>
       <label class="field"><span>↩ Bezug auf ein anderes Interview <small>(optional)</small></span><select data-lc="refId">
         <option value="">– kein Bezug –</option>${lcAll().filter(x => x.id !== D.id).map(x => `<option value="${x.id}"${D.refId === x.id ? ' selected' : ''}>${esc(lcTitle(x))}${lcDate(x) ? ` (${lcDate(x)})` : ''}</option>`).join('')}</select></label>
       <label class="switch"><input type="checkbox" data-lc="showHome"${D.showHome !== false ? ' checked' : ''}><span></span>Auf der Startseite durchlaufen lassen</label>
@@ -1040,18 +1050,18 @@ function lcEditor() {
         <option value="">– keiner –</option>${users.map(u => `<option value="${u.id}"${(D.goatId ?? championId()) === u.id ? ' selected' : ''}>${esc(dname(u))}</option>`).join('')}</select></label>
     </div>`;
   h += D.questions.map((q, i) => {
-    const n = users.filter(u => (q.answers?.[u.id] || '').trim()).length, rv = q.ref?.iid ? `${q.ref.iid}|${q.ref.qid}` : '';
+    const n = users.filter(u => lcHas(q, u.id)).length, rv = q.ref?.iid ? `${q.ref.iid}|${q.ref.qid}` : '';
     return `<div class="card lc-ed" data-qi="${i}">
       <div class="lc-ed-h"><span class="lc-num">F${i + 1}</span>
         <button class="icon-btn sm" data-act="up" ${i ? '' : 'disabled'} aria-label="Nach oben">↑</button>
         <button class="icon-btn sm" data-act="down" ${i < D.questions.length - 1 ? '' : 'disabled'} aria-label="Nach unten">↓</button>
         <button class="icon-btn sm danger" data-act="del" aria-label="Frage löschen">🗑</button></div>
-      <label class="field"><span>Frage</span><textarea data-q="${i}" rows="2" placeholder="Was war dein bestes Tor?">${esc(q.q || '')}</textarea></label>
+      <div class="field"><span>Frage ${lcStageBtn(`q|${i}`)}</span><textarea data-q="${i}" data-li="q|${i}" rows="2" aria-label="Frage ${i + 1}" placeholder="Was war dein bestes Tor?">${esc(q.q || '')}</textarea>${lcStageBox(`q|${i}`)}</div>
       ${others.length ? `<label class="field lc-ref-ed"><span>↩ Bezug auf eine frühere Frage <small>(optional – zeigt die alten Antworten mit an)</small></span><select data-r="${i}">
         <option value="">– keiner –</option>${others.map(x => lcQs(x).length ? `<optgroup label="${esc(lcTitle(x))}${lcDate(x) ? ` · ${lcDate(x)}` : ''}">${lcQs(x).map((y, k) =>
           `<option value="${x.id}|${y.id}"${rv === `${x.id}|${y.id}` ? ' selected' : ''}>F${k + 1}: ${esc(lcShort(y.q))}</option>`).join('')}</optgroup>` : '').join('')}</select></label>` : ''}
       <details class="lc-answers" data-id="${q.id}"${LC.open.has(q.id) ? ' open' : ''}><summary>Antworten der Spieler <b class="lc-cnt">${n}/${users.length}</b></summary>
-        ${users.map(u => `<label class="lc-ans-ed">${avatar(u, 'sm')}<span>${esc(dname(u))}</span><textarea data-a="${i}" data-u="${u.id}" rows="2" placeholder="Antwort von ${esc(dname(u))} …">${esc(q.answers?.[u.id] || '')}</textarea>${lcPrev(q.ref, u.id)}</label>`).join('')}
+        ${users.map(u => `<div class="lc-ans-ed">${avatar(u, 'sm')}<span>${esc(dname(u))}</span>${lcStageBtn(`a|${i}|${u.id}`)}<textarea data-a="${i}" data-u="${u.id}" data-li="a|${i}|${u.id}" rows="2" aria-label="Antwort von ${esc(dname(u))}" placeholder="Antwort von ${esc(dname(u))} …">${esc(q.answers?.[u.id] || '')}</textarea>${lcStageBox(`a|${i}|${u.id}`)}${lcPrev(q.ref, u.id)}</div>`).join('')}
       </details></div>`;
   }).join('');
   h += `<button class="btn ghost block" id="lc-add">＋ Frage hinzufügen</button>
@@ -1070,7 +1080,38 @@ function lcEditor() {
     });
     app.querySelectorAll('[data-a]').forEach(el => el.oninput = () => {
       const q = D.questions[+el.dataset.a]; (q.answers ||= {})[el.dataset.u] = el.value;
-      const box = el.closest('.lc-ed'); box.querySelector('.lc-cnt').textContent = `${users.filter(u => (q.answers[u.id] || '').trim()).length}/${users.length}`;
+      count(+el.dataset.a);
+    });
+    // --- Bilder: je Textfeld eine Liste, darunter die Vorschau zum Anordnen
+    const listOf = key => { const [k, i, u] = key.split('|'), Q = D.questions[+i];
+      return k === 'i' ? (D.img = liList(D.img)) : k === 'q' ? (Q.qimg = liList(Q.qimg)) : ((Q.img ||= {})[u] = liList(Q.img[u])); };
+    const peek = key => { const [k, i, u] = key.split('|'); return k === 'i' ? D.img : k === 'q' ? D.questions[+i].qimg : D.questions[+i].img?.[u]; };
+    const taOf = key => app.querySelector(`textarea[data-li="${key}"]`);
+    const count = i => { const b = app.querySelector(`.lc-ed[data-qi="${i}"] .lc-cnt`); if (b) b.textContent = `${users.filter(u => lcHas(D.questions[i], u.id)).length}/${users.length}`; };
+    const stage = key => { const ta = taOf(key); liStage(app.querySelector(`[data-libox="${key}"]`), { key: D.id + key, text: () => ta.value, list: listOf(key), get: db.getLcImg,
+      change: () => { if (key[0] === 'a') count(+key.split('|')[1]); } }); };
+    const addFiles = async (key, files) => {
+      const ta = taOf(key), txt = ta.value; let p = ta._caret ?? txt.length;
+      while (p > 0 && p < txt.length && !/\s/.test(txt[p - 1])) p++;   // nicht mitten ins Wort
+      for (const file of files) {
+        try {
+          const { src, r } = await liPrepare(file), id = B.newId(), w = r < .8 ? 45 : 60; liPut(id, src);
+          listOf(key).push({ id, p: Math.min(p, taOf(key)?.value.length ?? p), m: 'b', x: (100 - w) / 2, w, r });
+        } catch (e) { toast(errMsg(e), 'err'); }
+      }
+      if (LC.draft === D && taOf(key)) { stage(key); if (key[0] === 'a') count(+key.split('|')[1]); }
+    };
+    app.querySelectorAll('textarea[data-li]').forEach(ta => {
+      const key = ta.dataset.li; let old = ta.value;
+      const pos = () => { ta._caret = ta.selectionStart; };
+      for (const ev of ['keyup', 'click', 'blur']) ta.addEventListener(ev, pos);
+      ta.addEventListener('input', () => { pos(); if (peek(key)?.length) { liShift(peek(key), old, ta.value); stage(key); } old = ta.value; });
+      ta.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].filter(x => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); pos(); addFiles(key, f); } });
+      if (liList(peek(key)).length) stage(key);
+    });
+    app.querySelectorAll('[data-liadd]').forEach(b => b.onclick = () => {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.hidden = true;
+      document.body.appendChild(inp); inp.onchange = () => { addFiles(b.dataset.liadd, [...inp.files]); inp.remove(); }; inp.addEventListener('cancel', () => inp.remove()); inp.click();
     });
     app.querySelectorAll('.lc-answers').forEach(d => d.ontoggle = () => { d.open ? LC.open.add(d.dataset.id) : LC.open.delete(d.dataset.id); });
     app.querySelectorAll('.lc-ed [data-act]').forEach(b => b.onclick = () => {
@@ -1085,17 +1126,34 @@ function lcEditor() {
     document.getElementById('lc-cancel').onclick = () => { if (!confirm('Änderungen verwerfen?')) return; leave(D.isNew ? '#/lecup' : `#/lecup/${D.id}`); };
     // Gespeichert wird immer die aktuelle Liste aus der Datenbank – so gehen parallel bearbeitete andere Interviews nicht verloren
     const store = list => db.saveLeCup({ v: 2, interviews: list });
+    // Nicht mehr benutzte Bilddaten aufräumen (scheitert das, bleibt nur ein ungenutztes Bild liegen)
+    const dropImgs = ids => { for (const id of ids) db.delLcImg(id).catch(e => console.warn('Bild nicht gelöscht:', e.code || e)); };
     document.getElementById('lc-del')?.addEventListener('click', async () => {
       if (!confirm(`Interview „${lcTitle(D)}“ mit allen Fragen und Antworten löschen?`)) return;
-      if (await run(() => store(lcAll().filter(x => x.id !== D.id)), 'Interview gelöscht')) leave('#/lecup');
+      const ids = lcAllImgIds(lcById(D.id));
+      if (await run(() => store(lcAll().filter(x => x.id !== D.id)), 'Interview gelöscht')) { dropImgs(ids); leave('#/lecup'); }
     });
-    document.getElementById('lc-save').onclick = async () => {
-      const clean = { id: D.id, title: (D.title || '').trim(), intro: (D.intro || '').trim(), date: D.date || lcToday(), showHome: D.showHome !== false,
+    document.getElementById('lc-save').onclick = async ev => {
+      const btn = ev.currentTarget, intro = liClean(D.intro, D.img);
+      const clean = { id: D.id, title: (D.title || '').trim(), intro: intro.text, ...(intro.imgs.length ? { img: intro.imgs } : {}), date: D.date || lcToday(), showHome: D.showHome !== false,
         refId: D.refId || '', createdAt: D.createdAt || Date.now(), updatedAt: Date.now(), goatId: D.goatId ?? championId() ?? '',
-        questions: D.questions.filter(q => (q.q || '').trim()).map(q => ({ id: q.id, q: q.q.trim(), ...(q.ref?.iid ? { ref: { iid: q.ref.iid, qid: q.ref.qid } } : {}),
-          answers: Object.fromEntries(Object.entries(q.answers || {}).map(([k, v]) => [k, (v || '').trim()]).filter(([, v]) => v)) })) };
+        questions: D.questions.filter(q => (q.q || '').trim()).map(q => {
+          const t = liClean(q.q, q.qimg), an = [...new Set([...Object.keys(q.answers || {}), ...Object.keys(q.img || {})])].map(k => [k, liClean(q.answers?.[k], q.img?.[k])]);
+          const img = an.filter(([, v]) => v.imgs.length).map(([k, v]) => [k, v.imgs]);
+          return { id: q.id, q: t.text, ...(t.imgs.length ? { qimg: t.imgs } : {}), ...(q.ref?.iid ? { ref: { iid: q.ref.iid, qid: q.ref.qid } } : {}),
+            answers: Object.fromEntries(an.filter(([, v]) => v.text).map(([k, v]) => [k, v.text])), ...(img.length ? { img: Object.fromEntries(img) } : {}) };
+        }) };
       if (!clean.title && !clean.questions.length) return toast('Bitte einen Titel oder mindestens eine Frage eintragen.', 'err');
-      if (await run(() => store([...lcAll().filter(x => x.id !== clean.id), clean]), 'Le Cup gespeichert 🎙️')) leave(`#/lecup/${clean.id}`);
+      if (D.questions.some(q => !(q.q || '').trim() && lcAllImgIds({ questions: [q] }).length)) return toast('Bei einer Frage mit Bild fehlt noch der Fragetext.', 'err');
+      // erst die neuen Bilder hochladen, dann das Interview speichern, zuletzt entfernte Bilder löschen
+      const before = new Set(lcAllImgIds(lcById(D.id))), now = new Set(lcAllImgIds(clean)), fresh = [...now].filter(id => !before.has(id));
+      btn.disabled = true; if (fresh.length) btn.textContent = '⏳ Bilder laden hoch …';
+      const ok = await run(async () => {
+        for (const id of fresh) await db.saveLcImg(id, clean.id, await liData(id));
+        await store([...lcAll().filter(x => x.id !== clean.id), clean]);
+      }, 'Le Cup gespeichert 🎙️');
+      btn.disabled = false; btn.textContent = '💾 Speichern';
+      if (ok) { dropImgs([...before].filter(id => !now.has(id))); leave(`#/lecup/${clean.id}`); }
     };
   } };
 }
@@ -2123,6 +2181,7 @@ function renderChrome() {
 
 function render(force = true) {
   if (!force) {
+    if (LI.busy) return;   // gerade wird ein Bild verschoben
     const ae = document.activeElement;
     if (ae && ae !== document.body && ae.matches('input:not([type=checkbox]):not([type=file]),textarea,select') && (app.contains(ae) || modalEl.contains(ae))) return;
   }
