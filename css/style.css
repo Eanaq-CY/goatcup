@@ -119,6 +119,8 @@ input[type=date], input[type=datetime-local] { color-scheme: dark; min-height: 4
 @keyframes pulse { 70% { box-shadow: 0 0 0 9px rgba(var(--accent-rgb),0); } 100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb),0); } }
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 16px; }
 .page-head .sub { margin-top: 4px; }
+.lc-byline { margin: 2px 0 0 2px; font-size: 13px; font-style: italic; color: var(--muted); }
+.lc-byline b { font-weight: 600; color: var(--gold2); }
 
 /* ---------- Turnierbaum ---------- */
 .bracket-scroll { overflow-x: auto; margin: 0 -16px; padding: 4px 16px 12px; scroll-snap-type: x proximity; scroll-padding-inline: 16px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }

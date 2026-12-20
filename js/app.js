@@ -990,7 +990,7 @@ function pageLeCup(arg) {
   LC.edit = false;
   if (arg) { const I = lcById(arg); if (I) return lcView(I, location.hash.split('/')[3]); }
   const all = lcAll(), ed = canEditLeCup();
-  let h = `<div class="page-head"><h1>🎙️ Le Cup</h1>${ed ? '<button class="btn sm" id="lc-new">＋ Neues Interview</button>' : ''}</div>`;
+  let h = `<div class="page-head"><div><h1>🎙️ Le Cup</h1><div class="lc-byline">by <b>${LC_ROLE}</b></div></div>${ed ? '<button class="btn sm" id="lc-new">＋ Neues Interview</button>' : ''}</div>`;
   if (!all.length) {
     h += empty('<div class="big">🎙️</div>Noch kein Interview veröffentlicht.', ed ? '<button class="btn" id="lc-new2">Interview anlegen</button>' : '');
   } else {
