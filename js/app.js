@@ -1113,7 +1113,42 @@ function igGrid(all) {
 }
 
 // Bilder erst laden, wenn sie in die Nähe kommen
-const igIO = globalThis.IntersectionObserver && new IntersectionObserver(l => l.forEach(x => { if (x.isIntersecting) { igIO.unobserve(x.target); liLoad(x.target, db.getLcImg); } }), { rootMargin: '600px 0px' });
+const igIO = globalThis.IntersectionObserver && new IntersectionObserver(l => l.forEach(x => {
+  if (!x.isIntersecting) return;
+  igIO.unobserve(x.target); liLoad(x.target, db.getLcImg);
+  const I = x.target.dataset.dbl && lcById(x.target.dataset.dbl);   // Teilen-Bild schon vorbereiten (Safari erlaubt Teilen nur direkt nach dem Tippen)
+  if (I) (globalThis.requestIdleCallback || setTimeout)(() => igShareFile(I));
+}), { rootMargin: '600px 0px' });
+// Bild zum Teilen: das Titelbild bzw. erste Bild – bei Text-Beiträgen die Zitat-Folie als Grafik (1080 × 1350)
+const igShares = new Map();
+function igShareFile(I) {
+  const f = I && igSlides(I)[0]; if (!f) return Promise.resolve(null);
+  const key = `${I.id}|${f.id || f.quote || lcTitle(I)}`;
+  if (!igShares.has(key)) igShares.set(key, (async () => {
+    const blob = f.kind === 'img' ? await (await fetch(await (liData(f.id) || db.getLcImg(f.id)))).blob() : await igCoverBlob(I, f);
+    const type = blob.type || 'image/jpeg', name = (lcTitle(I).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'beitrag');
+    return new File([blob], `lecup-${name}.${type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : type.includes('gif') ? 'gif' : 'jpg'}`, { type });
+  })().catch(e => { console.warn('Teilen-Bild:', e); igShares.delete(key); return null; }));
+  return igShares.get(key);
+}
+async function igCoverBlob(I, f) {
+  const W = 1080, H = 1350, P = 86, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), big = f.quote || lcTitle(I), gold = getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#07f468';
+  try { await Promise.all(['800 92px "Saira Condensed"', '700 36px "Saira Condensed"'].map(q => document.fonts.load(q))); } catch {}
+  x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+  x.fillStyle = gold; x.font = '700 36px "Saira Condensed", sans-serif'; x.textBaseline = 'top';
+  x.fillText(lcTitle(I).toUpperCase().split('').join(String.fromCharCode(8202)), P, P);
+  let size = f.quote ? 92 : 112, lines;
+  const wrap = () => { x.font = `800 ${size}px "Saira Condensed", sans-serif`; const out = []; let cur = '';
+    for (const w of big.split(/\s+/)) { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > W - 2 * P && cur) { out.push(cur); cur = w; } else cur = t; }
+    if (cur) out.push(cur); return out; };
+  while ((lines = wrap()).length * size * 1.12 > H - 420 && size > 48) size -= 6;
+  x.fillStyle = '#fff'; const lh = size * 1.12, top = (H - lines.length * lh) / 2;
+  lines.forEach((l, i) => x.fillText(l, P, top + i * lh));
+  x.fillStyle = 'rgba(255,255,255,.55)'; x.font = '600 30px Inter, sans-serif'; x.textBaseline = 'alphabetic';
+  x.fillText('🎙️ LE CUP', P, H - P); x.textAlign = 'right'; x.fillText('GOATCUP 2026', W - P, H - P);
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('Bild konnte nicht erstellt werden')), 'image/jpeg', .9));
+}
 function igLike(key, on) {
   if (!myUid()) return toast('Zum Liken bitte erst anmelden (unter Profil).', 'err');
   IG.pop = on ? key : null; setTimeout(() => { IG.pop = null; }, 600);
@@ -1186,10 +1221,21 @@ function igMount() {
   });
   app.querySelectorAll('[data-like]').forEach(b => b.onclick = () => igLike(b.dataset.like, rxMine(b.dataset.like) !== '❤️'));
   app.querySelectorAll('[data-clike]').forEach(b => b.onclick = () => { const k = 'c:' + b.dataset.clike; igLike(k, rxMine(k) !== '❤️'); });
-  app.querySelectorAll('[data-share]').forEach(b => b.onclick = async () => {
-    const I = lcById(b.dataset.share), url = `${location.origin}${location.pathname}#/lecup/${b.dataset.share}`;
-    try { if (navigator.share) return await navigator.share({ title: `Le Cup: ${lcTitle(I)}`, url }); await navigator.clipboard.writeText(url); toast('Link kopiert 🔗', 'ok'); }
-    catch (e) { if (e?.name !== 'AbortError') toast('Link: ' + url); }
+  // Teilen: am Handy geht das Titelbild (bzw. die Zitat-Folie) als Bild mit, dazu Titel und Link
+  app.querySelectorAll('[data-share]').forEach(b => {
+    b.onpointerdown = () => igShareFile(lcById(b.dataset.share));
+    b.onclick = async () => {
+      const I = lcById(b.dataset.share), url = `${location.origin}${location.pathname}#/lecup/${b.dataset.share}`, title = `${lcTitle(I)} – Le Cup 🎙️`;
+      const file = await igShareFile(I);
+      try {
+        if (file && navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title, text: `${title}\n${url}` });
+        if (navigator.share) return await navigator.share({ title, text: title, url });
+        await navigator.clipboard.writeText(url); toast('Link kopiert 🔗', 'ok');
+      } catch (e) {
+        if (e?.name === 'NotAllowedError') toast('Bild ist bereit – bitte nochmal auf Teilen tippen.');
+        else if (e?.name !== 'AbortError') toast('Link: ' + url);
+      }
+    };
   });
   app.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { IG.more.add(b.dataset.more); b.previousElementSibling?.classList.add('open'); b.remove(); });
   app.querySelectorAll('[data-ledit]').forEach(b => b.onclick = () => lcStartEdit(lcById(b.dataset.ledit)));
@@ -2463,12 +2509,42 @@ async function seedDemo() {
 // ================================================================ Router
 const routes = { lecup: pageLeCup, '': pageHome, turniere: pageTurniere, turnier: pageTurnier, spieler: null, spiele: pageSpiele, profil: pageProfil, neu: pageNeu };
 
+// ---------------------------------------------------------------- Mitteilungen: @-Erwähnungen in Le-Cup-Kommentaren
+// „Gelesen bis“ merkt sich jedes Gerät selbst (localStorage), deshalb braucht es dafür keine Datenbank-Regeln.
+const nfKey = () => `goatcup-nf-${myUid()}`;
+const nfSeen = () => { try { return +localStorage.getItem(nfKey()) || 0; } catch { return 0; } };
+const nfNorm = t => String(t || '').toLowerCase().replace(/\s+/g, '');
+function nfList() {
+  const me = myUid(), u = me && S.users[me]; if (!u || !S.comments) return [];
+  const names = new Set([nfNorm(dname(u)), nfNorm(u.username)].filter(Boolean));
+  return S.comments.filter(c => c.uid !== me && S.users[c.uid] && lcById(c.iid) && [...String(c.t || '').matchAll(/@([^\s@]{1,30})/g)].some(m => names.has(nfNorm(m[1]).replace(/[.,!?:;)]+$/, ''))))
+    .sort((a, b) => (b.at || 0) - (a.at || 0));
+}
+function nfChrome() {
+  const b = document.getElementById('nf-btn'); if (!b) return;
+  const show = !!(myUid() && S.comments); b.hidden = !show; if (!show) return;
+  const n = nfList().filter(c => (c.at || 0) > nfSeen()).length;
+  b.innerHTML = `${igSvg('<path d="M6 9a6 6 0 0 1 12 0c0 4.5 2 6.5 2 6.5H4S6 13.5 6 9M10 19.5a2 2 0 0 0 4 0"/>')}${n ? `<b>${n > 9 ? '9+' : n}</b>` : ''}`;
+  b.setAttribute('aria-label', n ? `Mitteilungen, ${n} neu` : 'Mitteilungen');
+}
+function nfOpen() {
+  const list = nfList(), seen = nfSeen();
+  showModal(`<h2>Mitteilungen</h2>${list.length ? `<div class="nf-list">${list.map(c => { const u = S.users[c.uid], I = lcById(c.iid);
+    return `<a class="nf-it${(c.at || 0) > seen ? ' new' : ''}" href="#/lecup/${I.id}/kommentare">${avatar(u, 'sm')}<span><b>${esc(dname(u))}</b> hat dich in einem Kommentar zu „${esc(lcTitle(I))}“ erwähnt: <q>${igText(c.t)}</q><small>${igAgo(c.at || 0)}</small></span></a>`; }).join('')}</div>`
+    : '<p class="hint">Noch keine Mitteilungen. Wenn dich jemand in einem Kommentar mit @Name erwähnt, siehst du es hier.</p>'}`,
+  root => root.querySelectorAll('.nf-it').forEach(a => a.addEventListener('click', () => closeModal())));
+  try { localStorage.setItem(nfKey(), String(Date.now())); } catch {}
+  nfChrome();
+}
+document.addEventListener('click', e => { if (e.target.closest('#nf-btn')) nfOpen(); });
+
 function renderChrome() {
   const [p] = location.hash.replace(/^#\/?/, '').split('/');
   const key = p === 'turnier' || p === 'neu' ? 'turniere' : p;
   document.querySelectorAll('.tabbar a').forEach(a => { const on = a.dataset.k === (key || 'home'); a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   const me = S.me ? (S.users[S.me.uid] || { id: S.me.uid, name: S.me.username }) : null;
   document.getElementById('me-btn').innerHTML = me ? avatar(me, 'sm') : '<span class="btn sm">Anmelden</span>';
+  nfChrome();
   document.getElementById('demo-banner').hidden = !DEMO;
 }
 

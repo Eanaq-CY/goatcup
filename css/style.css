@@ -1768,3 +1768,17 @@ body.noscroll #app *, body.noscroll #app *::before, body.noscroll #app *::after 
 .ig-view-x { position: absolute; z-index: 2; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 10px); width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(40, 42, 41, .85); color: #fff; font-size: 18px; }
 @media (hover: none) { .ig-view .ig-nav { display: none; } }
 @media (hover: hover) { .ig-view .ig-nav { display: grid; } .ig-view .ig-nav[hidden] { display: none; } }
+
+/* Mitteilungen (Glocke oben) */
+.top-r { display: flex; align-items: center; gap: 4px; }
+#nf-btn { position: relative; width: 44px; height: 44px; display: grid; place-items: center; margin-block: -6px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); }
+#nf-btn[hidden] { display: none; }
+#nf-btn svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#nf-btn b { position: absolute; top: 5px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: 99px; border: 2px solid var(--bg); background: #ff3040; color: #fff; font: 700 11px/1 Inter, sans-serif; }
+.nf-list { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; }
+.nf-it { display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px; border-radius: 12px; color: inherit; font-size: 14px; line-height: 1.4; }
+.nf-it.new { background: rgba(var(--accent-rgb), .08); }
+.nf-it span { min-width: 0; overflow-wrap: anywhere; }
+.nf-it q { display: block; margin-top: 2px; color: var(--muted); }
+.nf-it small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+@media (hover: hover) { .nf-it:hover { background: var(--card2); } }
