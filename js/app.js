@@ -1046,7 +1046,7 @@ function igSlideHTML(I, x, k, n, R) {
 function igMedia(I) {
   const sl = igSlides(I), n = sl.length, rx = S.reactions ? ` data-rx="${I.id}"` : '';
   if (!n) return `<div class="ig-media ig-cover" data-dbl="${I.id}"${rx}><div class="ig-cover-in"><span aria-hidden="true">🎙️</span><b>${esc(lcTitle(I))}</b>${lcQs(I).length ? `<small>${lcStats(I)}</small>` : ''}</div></div>`;
-  const R = sl[0].kind === 'img' ? Math.max(.8, Math.min(1.91, sl[0].r)) : .8;
+  const R = sl.some(x => x.kind !== 'img') ? .8 : Math.max(.8, Math.min(1.91, sl[0].r));   // mit Textfolien immer Hochformat, sonst Format des ersten Bildes
   return `<div class="ig-media" data-dbl="${I.id}" data-car="${I.id}"${rx} style="aspect-ratio:${R};--r:${R}"><div class="ig-track">${sl.map((x, k) => igSlideHTML(I, x, k, n, R)).join('')}</div>
     ${n > 1 ? `<span class="ig-count">1/${n}</span><button type="button" class="ig-nav prev" aria-label="Vorherige Folie" hidden>‹</button><button type="button" class="ig-nav next" aria-label="Nächste Folie">›</button>` : ''}</div>`;
 }
